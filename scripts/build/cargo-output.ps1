@@ -6,7 +6,7 @@ $timer = [Diagnostics.Stopwatch]::StartNew()
 $warnings = 0
 $errors = 0
 $rc = 1
-[Console]::WriteLine("Craft NURBS CN.001 - $Mode")
+[Console]::WriteLine("Craft NURBS CN.002 - $Mode")
 [Console]::WriteLine('Started: ' + $started.ToString('yyyy-MM-dd HH:mm:ss zzz'))
 try {
     $cargo = Get-Command cargo -CommandType Application -ErrorAction Stop

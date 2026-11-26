@@ -1,10 +1,10 @@
 # Craft NURBS
 
-**CN.001 — initial standalone extraction from VectorCraft VC.036**
+**CN.002 — upstream geometry, color and path operations integration candidate**
 
 Craft NURBS is a GUI-independent Rust workspace for editable rational B-spline geometry, native vector objects, colored strokes, distance-based regions, partitioned areas, SDF Meta compositions and CPU rasterization. It is intended to be shared by VectorCraft, AniCraft and ComposeCraft. A host may embed the native objects in its own document or graph without depending on another application's executable or document engine.
 
-This is an integration baseline, not a verified production release. The extracted algorithms were used in VectorCraft; the standalone workspace and its full test suite still require their first Cargo build and test run. No native float32 renderer, GPU backend, C ABI or Python binding is supplied by this revision.
+CN.001 (tag v0.1.0) passed the standalone Windows release build and 512 tests (one ignored). CN.002 is an unvalidated integration candidate for VectorCraft upstream 0.24.1; its build and tests must run before a new tag is published. Existing consumers should remain pinned to v0.1.0 until migrated. No native float32 renderer, GPU backend, C ABI or Python binding is supplied by this revision.
 
 ## Packages
 
@@ -17,11 +17,11 @@ This is an integration baseline, not a verified production release. The extracte
 | `vectorcraft-pathops` | Boolean operations, shape partitioning and stroke outlines |
 | `craft-nurbs-test-support` | Standalone geometric test helpers; not a runtime dependency |
 
-The five runtime packages retain the existing package names and version 0.21.0 to minimize migration changes. CN.001 is the extraction revision, not the Cargo package version or the storage schema version.
+The five runtime packages retain the existing package names and version 0.22.0 for the API-breaking upstream integration. CN.002 is the development revision, not the Cargo package version or the storage schema version.
 
 ## Build and test
 
-Requires Rust 1.95 or later, Cargo, and access to crates.io for the initial dependency download. No adjacent VectorCraft checkout, Python, Qt, FFmpeg or GUI runtime is required by the workspace manifests.
+Requires Rust 1.95 or later, Cargo, and access to crates.io and the pinned storytold/craft-libs and egui Git sources for the initial dependency download. No adjacent VectorCraft checkout, Python, Qt, FFmpeg or GUI runtime is required by the workspace manifests.
 
 ```sh
 cargo build --workspace --release
@@ -30,7 +30,7 @@ cargo test --workspace --doc
 cargo run -p craft-nurbs --example native_curve
 ```
 
-On Windows, `scripts\build\build.cmd` builds the release libraries and `scripts\build\check.cmd` runs tests. They stream Cargo output, including errors, to stdout, report elapsed time, diagnostic line counts and exit code, and do not create extra log files or directories. Cargo itself uses its normal `target` directory. The initial `Cargo.lock` is a dependency seed derived from the VectorCraft lockfile; the first Cargo resolution may update it. Review and commit the resulting lockfile. CI is configured for Windows and Linux; inspect actual results before tagging a release.
+On Windows, `scripts\build\build.cmd` builds the release libraries and `scripts\build\check.cmd` runs tests. They stream Cargo output, including errors, to stdout, report elapsed time, diagnostic line counts and exit code, and do not create extra log files or directories. Cargo itself uses its normal `target` directory. The existing CN.001 `Cargo.lock` is retained as a resolution seed; Cargo must resolve the changed graph and regenerate it. Review and commit the resulting lockfile. CI is configured for Windows and Linux; inspect actual results before tagging a release.
 
 ## Use from another application
 
@@ -41,7 +41,7 @@ Use the public `craft_nurbs` API and its `geom`, `color` and `pathops` re-export
 craft-nurbs = { path = "../craft-nurbs/crates/craft-nurbs" }
 ```
 
-The relative path is relative to the manifest containing the dependency; adjust it for nested host crates. In a host workspace, prefer a root `[workspace.dependencies]` entry and `craft-nurbs.workspace = true` in the consuming crate. For regular builds, use a Git dependency pinned to a verified commit or release tag (see [compatibility contract](docs/contracts/compatibility.md)). No initial release tag is asserted to exist yet.
+The relative path is relative to the manifest containing the dependency; adjust it for nested host crates. In a host workspace, prefer a root `[workspace.dependencies]` entry and `craft-nurbs.workspace = true` in the consuming crate. For regular builds, use a Git dependency pinned to a verified commit or release tag (see [compatibility contract](docs/contracts/compatibility.md)). The validated baseline is v0.1.0; v0.2.0 is proposed for CN.002 only after validation.
 
 ## Integration workflow
 
@@ -62,7 +62,7 @@ The current CPU output is tightly packed, premultiplied display-sRGB RGBA8. Expa
 - [CHANGELOG.md](CHANGELOG.md) — revision history.
 - `crates/craft-nurbs/examples/native_curve.rs` — public API example; `examples/empty-object-set.json` — minimal storage envelope.
 
-The source and contracts in this repository are the authoritative shared implementation after hosts migrate. Changes to public interfaces or behavior must include contract updates and tests. The project remains in the initial extraction/validation phase.
+The source and contracts in this repository are the authoritative shared implementation after hosts migrate. Changes to public interfaces or behavior must include contract updates and tests. See [upstream migration](docs/upstream-0.24.1.md) for the exact API changes, provenance, and validation gates.
 
 ## License
 

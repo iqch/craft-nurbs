@@ -5,6 +5,7 @@ use vectorcraft_color::Color;
 use vectorcraft_geom::{Affine, BezPath, CubicBez, ParamCurve, Point, Shape, Vec2};
 use vello_cpu::{RenderContext, peniko};
 const MESH_RASTER_MAX_PIXELS: usize = 4 << 20;
+const MESH_OUTLINE_MAX_EXTENT: f64 = (1u32 << 24) as f64;
 
 #[derive(Clone, Copy)]
 pub struct QuadOptions {
@@ -20,7 +21,10 @@ struct ShadedQuad {
 pub fn draw_colored_quads(ctx: &mut RenderContext, view: Affine, outline: &BezPath, quads: &[MeshQuad], options: QuadOptions, ink: &impl Fn(&Color, f32) -> peniko::Color) -> bool {
     let strip_pixels = options.strip_pixels;
     let dev = view.transform_rect_bbox(vectorcraft_geom::Shape::bounding_box(outline));
-    if ![dev.x0, dev.y0, dev.x1, dev.y1].iter().all(|v| v.is_finite()) {
+    if ![dev.x0, dev.y0, dev.x1, dev.y1].iter().all(|v| v.is_finite())
+        || dev.width() > MESH_OUTLINE_MAX_EXTENT
+        || dev.height() > MESH_OUTLINE_MAX_EXTENT
+    {
         return false;
     }
     let (cw, ch) = (f64::from(ctx.width()), f64::from(ctx.height()));
@@ -145,7 +149,7 @@ pub fn grown_outline(path: &BezPath, grow: f64) -> BezPath {
         return path.clone();
     }
     let mut rings: Vec<Vec<Point>> = Vec::new();
-    vectorcraft_geom::kurbo::flatten(path, 0.1, |el| match el {
+    vectorcraft_geom::flatten(path, 0.1, |el| match el {
         vectorcraft_geom::PathEl::MoveTo(p) => rings.push(vec![p]),
         vectorcraft_geom::PathEl::LineTo(p) => {
             if let Some(r) = rings.last_mut()
@@ -562,7 +566,7 @@ pub fn paint_sampler(paint: &vectorcraft_color::Paint, bounds: vectorcraft_geom:
             Paint::Solid { color, .. } => (*color, 1.0),
             Paint::Gradient(g) => match &freeform {
                 Some(field) => field.sample(p),
-                None => g.gradient.sample(g.resolve(bounds).param_at(g.gradient.kind, p) as f32),
+                None => g.gradient.sample(g.gradient.spread_param(g.resolve(bounds).param_at(g.gradient.kind, p)) as f32),
             },
             _ => (Color::BLACK, 0.0),
         };

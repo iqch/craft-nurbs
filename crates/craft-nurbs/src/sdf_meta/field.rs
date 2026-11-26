@@ -26,7 +26,7 @@ impl Input {
         };
         let mut edges = Vec::new();
         let (mut start, mut last) = (None, None);
-        vectorcraft_geom::kurbo::flatten(path.to_bezpath().iter(), tolerance.max(0.001), |el| match el {
+        vectorcraft_geom::flatten(path.to_bezpath().iter(), tolerance.max(0.001), |el| match el {
             PathEl::MoveTo(p) => {
                 start = Some(p);
                 last = Some(p);
@@ -78,7 +78,7 @@ impl Input {
             Paint::Solid { color, .. } => (*color, 1.0),
             Paint::Gradient(g) => match &self.freeform {
                 Some(field) => field.sample(p),
-                None => g.gradient.sample(g.resolve(self.bounds).param_at(g.gradient.kind, p) as f32),
+                None => g.gradient.sample(g.gradient.spread_param(g.resolve(self.bounds).param_at(g.gradient.kind, p)) as f32),
             },
             _ => return [0.0; 4],
         };

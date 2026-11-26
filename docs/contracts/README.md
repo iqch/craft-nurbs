@@ -1,6 +1,6 @@
 # Contract index
 
-Baseline: CN.001, extracted from VC.036. Rust package version 0.21.0; ObjectSet storage schema 1. No frozen ABI. Initial standalone validation pending.
+Baseline: CN.002, integrating common upstream VectorCraft 0.24.1 code. Rust package version 0.22.0; ObjectSet storage schema 1. No frozen ABI. CN.002 validation pending; CN.001 remains the validated baseline.
 
 | Contract | Source of implementation |
 | --- | --- |

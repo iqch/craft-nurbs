@@ -1,5 +1,13 @@
 # Changelog
 
+## CN.002 — upstream 0.24.1 integration candidate (2026-11-26)
+
+- Import upstream geometry, color and path operations; retain NURBS re-exports and standalone test support.
+- Adopt chunked Anchors, bounded flattening, curvature, new gradients and path operations. Pin upstream craft-libs and its linesweeper; share the upstream ecolor/emath revisions.
+- Adapt native paint and SDF samplers to gradient spread. Add flat anchor wire and spread regressions.
+- Bump workspace packages to 0.22.0 for Rust API changes. ObjectSet envelope schema remains 1; new paints are not guaranteed to downgrade.
+- Standalone build/test and Cargo lock refresh pending. Do not publish a release tag until validated.
+
 ## CN.001 — initial extraction (2026-11-26)
 
 - Extract the five shared runtime packages from the VectorCraft VC.036 source state; keep package names and version 0.21.0.

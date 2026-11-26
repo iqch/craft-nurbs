@@ -22,4 +22,4 @@ Read `README.md`, `docs/contracts/README.md`, the relevant contract and the curr
 
 ## Compatibility baseline
 
-CN.001 is extracted from VectorCraft VC.036, workspace version 0.21.0, storage schema 1. The initial Cargo lockfile is a seed pending standalone resolution. This does not imply a successfully built or published release. The current standalone rasterizer is RGBA8 premultiplied display-sRGB; float expansion is a compatibility conversion only.
+CN.001 is extracted from VectorCraft VC.036, workspace version 0.21.0, storage schema 1. CN.001 passed the standalone Windows build and 512 tests (one ignored). CN.002 (workspace 0.22.0) updates upstream common crates; its build and tests remain pending. The existing lockfile is a seed pending resolution of the changed graph. The current standalone rasterizer is RGBA8 premultiplied display-sRGB; float expansion is a compatibility conversion only.

@@ -64,3 +64,39 @@ fn meta_accepts_arbitrary_closed_paths() {
     let image = raster::rasterize_meta(&prepared, request(0,0,32,32), 2).unwrap();
     assert!(image.pixels.chunks_exact(4).any(|p| p[3] > 0));
 }
+
+#[test]
+fn upstream_anchors_keep_flat_wire_and_independent_edits() {
+    use craft_nurbs::geom::{Anchor, SubPath};
+    let mut path = SubPath::new((0..600).map(|i| Anchor::corner(Point::new(i as f64, 0.0))).collect(), false);
+    let original = path.clone();
+    let wire = serde_json::to_value(&path).unwrap();
+    assert_eq!(wire["anchors"].as_array().unwrap().len(), 600);
+    path.anchors[300] = Anchor::corner(Point::new(300.0, 5.0));
+    assert_eq!(original.anchors[300].p.y, 0.0);
+    assert_eq!(path.anchors[300].p.y, 5.0);
+    assert_eq!(serde_json::from_value::<SubPath>(wire).unwrap(), original);
+}
+
+#[test]
+fn portable_paint_sampler_honors_repeat_and_reflect() {
+    use craft_nurbs::color::{Gradient, GradientPaint, GradientSpread};
+    let bounds = Rect::new(0.0, 0.0, 100.0, 100.0);
+    let mut gradient = Gradient::default();
+    gradient.spread = GradientSpread::Repeat;
+    gradient.repeats = 2;
+    let g = GradientPaint::new(gradient.clone());
+    let geom = g.resolve(bounds);
+    let p = |t: f64| geom.start + (geom.end - geom.start) * t;
+    let paint = Paint::Gradient(Box::new(g));
+    let sample = raster::paint_sampler(&paint, bounds).unwrap();
+    let a = sample(p(0.125));
+    let b = sample(p(0.625));
+    for k in 0..4 { assert!((a[k] - b[k]).abs() < 1e-5); }
+    gradient.spread = GradientSpread::Reflect;
+    let paint = Paint::Gradient(Box::new(GradientPaint::new(gradient)));
+    let sample = raster::paint_sampler(&paint, bounds).unwrap();
+    let a = sample(p(0.125));
+    let b = sample(p(0.875));
+    for k in 0..4 { assert!((a[k] - b[k]).abs() < 1e-5); }
+}

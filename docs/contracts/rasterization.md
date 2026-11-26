@@ -18,4 +18,10 @@ Retain prepared geometry between requests for identical native state, and invali
 
 ## Validation status and limitations
 
-The ROI convention is implemented with a two-pixel halo and cropping. A regression test compares a small rectangular full-frame subsection to a separately rendered ROI. Exact parity for all stroke/mesh/region inputs, large tile boundaries, scanlines and visual parity with every host is not yet established. No performance claims are made; scanline calls may repeat preparation inside the raster backend and should be benchmarked. Host patterns, full appearance, layer effects, native f32/linear rendering and GPU backends are outside CN.001's standalone contract.
+The ROI convention is implemented with a two-pixel halo and cropping. A regression test compares a small rectangular full-frame subsection to a separately rendered ROI. Exact parity for all stroke/mesh/region inputs, large tile boundaries, scanlines and visual parity with every host is not yet established. No performance claims are made; scanline calls may repeat preparation inside the raster backend and should be benchmarked. Host patterns, full appearance, layer effects, native f32/linear rendering and GPU backends are outside CN.002's standalone contract.
+
+## Gradient changes in CN.002
+
+The upstream gradient implementation adds Conic and Diamond geometry, hue-direction interpolation and Pad/Repeat/Reflect spread with a repeat count. `Gradient::sample(t)` samples stops; use `Gradient::spread_param(geom.param_at(kind, p))` to map geometry to the stop parameter first. The standalone `paint_sampler` and SDF component fill sampler now use that mapping. Freeform sampling is unchanged. The current portable sampler does not add upstream UI/renderer's optional dithering; RGBA8/alpha and ROI contracts are unchanged. Colored NURBS longitudinal RGBA profiles retain their existing semantics and are not redefined as spatial gradient spread.
+
+CN.002 also rejects device-space quad outlines wider or taller than 2^24 pixels in the shared draw path, rather than flattening an unbounded off-screen outline. The host retains its existing fallback when the shared draw routine returns false.

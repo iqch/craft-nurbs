@@ -12,3 +12,7 @@ Use `craft_nurbs::{ControlPoint, NurbsCurve, NurbsPath, NurbsError, NurbsPaste, 
 `NurbsError` distinguishes invalid sizes, controls, knots, parameters, multiplicities, joins, pastes and numerical limits. Hosts must handle errors and not assume arbitrary external data is valid.
 
 Storage uses Serde: `NurbsPath` supports the legacy single-curve representation and the joined representation containing pieces, periodic state, optional start ordering and pastes. Derived control/corner caches are reconstructed. Do not hand-author a different knot representation or serialize internal caches. Use Rust serialization and round-trip tests. Existing geometry property tests are retained.
+
+## Common editable paths (CN.002)
+
+`geom::SubPath::anchors` is now `geom::Anchors`, a chunked copy-on-write sequence. Use `SubPath::new(Vec<Anchor>, closed)` to construct from a vector, `SubPath::of(Anchors, closed)` to share chunks, `.iter()`/`.iter_mut()` for traversal, `.contiguous()` for a temporary slice view and `.to_vec()` for an owned vector. Direct assignments and struct literals with a `Vec<Anchor>` need `.into()`. `Anchors` serializes as a flat sequence, not chunks; the upstream reader also bounds the number of anchors. The NURBS math/paste controls are unaffected by this change. Upstream bounded flattening and additional curvature algorithms are part of the common geometry.

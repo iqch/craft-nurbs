@@ -1,6 +1,6 @@
 # Host integration guide
 
-This describes the intended integration procedure, not already completed host migrations. CN.001 is the shared baseline; VectorCraft VC.036 still contains the original workspace copies.
+This describes the intended integration procedure, not already completed host migrations. CN.001 is the validated shared baseline; VC.037 uses tag v0.1.0. CN.002 updates the common crates for upstream VectorCraft 0.24.1 and remains a candidate until tested. Existing consumers should remain pinned to CN.001 until migrated.
 
 ## Shared workflow
 
