@@ -1,0 +1,8 @@
+Craft NURBS contains code extracted from VectorCraft.
+Copyright (c) 2026 ArtCraft Team and the VectorCraft contributors.
+Licensed under MIT or Apache-2.0, at your option (LICENSE-MIT, LICENSE-APACHE).
+See contributors/ and docs/provenance/VectorCraft-NOTICE.txt for upstream attribution.
+The upstream notice is preserved verbatim for provenance; references to GUI assets, fonts,
+PDF support and other application components do not imply that they are included here.
+No upstream logos or font assets are distributed in this extraction. Dependencies retain
+their own licenses. This repository is a downstream extraction, not an official upstream release.

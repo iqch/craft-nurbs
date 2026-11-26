@@ -1,0 +1,16 @@
+# Compatibility and versioning contract
+
+There are three separate version axes: development revision CN.001, Cargo package version 0.21.0 (inherited) and `ObjectSet` schema 1. Git commit IDs identify exact source and documentation. CN.001 is not a release tag or compatibility guarantee. Do not infer package version from ZIP revision.
+
+For ordinary host builds, pin a verified repository commit. Example template (replace the placeholder with a real full commit SHA):
+
+```toml
+[workspace.dependencies]
+craft-nurbs = { git = "https://github.com/iqch/craft-nurbs.git", rev = "REPLACE_WITH_VERIFIED_COMMIT_SHA" }
+```
+
+If a host directly imports `vectorcraft-geom`, `vectorcraft-color`, `vectorcraft-pathops` or `craft-nurbs-math`, point all those dependencies at the same Git URL and revision. Prefer re-exports from `craft_nurbs` for new integrations. Cargo type identity includes the resolved package source; avoid mixing path and Git versions of the same common crate. Commit the host's `Cargo.lock` for reproducible application builds. Use local path dependencies or a carefully coordinated local patch for simultaneous development; do not publish machine-specific absolute paths.
+
+When starting work on a host, inspect its dependency manifest and lockfile; read the shared contract files at that exact commit, not blindly at `main`. Use the repository's `README.md` and `docs/contracts/README.md` as stable discovery entry points. A public GitHub repository allows reading via ordinary web access when reachable; no connector is required for public files. A commit-pinned GitHub blob or raw-file URL is preferable to a mutable branch link when reproducing behavior. Hosts should retain a short link or note identifying their dependency revision.
+
+Policy for future changes: document every public API/behavior change, add relevant tests, preserve old wire semantics or provide an explicit migration. Schema 1 currently rejects unknown envelope versions. Do not change the schema silently. A semantically incompatible API may need a new package version; incompatible storage may need a new schema and migration. Tag releases only after standalone tests and the intended host compatibility checks pass. No initial tag or published package is assumed. The initial lockfile is seeded from the original workspace graph and must be checked by Cargo in the new workspace.

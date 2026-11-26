@@ -1,0 +1,20 @@
+name: Standalone Rust workspace
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - run: cargo +1.95.0 test --workspace --all-targets
+      - run: cargo +1.95.0 test --workspace --doc
+      - run: cargo +1.95.0 run -p craft-nurbs --example native_curve
+      - run: cargo +1.95.0 build --workspace --release

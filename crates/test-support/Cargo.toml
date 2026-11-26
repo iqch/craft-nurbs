@@ -1,0 +1,15 @@
+[package]
+name = "craft-nurbs-test-support"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+vectorcraft-geom.workspace = true
+kurbo.workspace = true
+proptest.workspace = true

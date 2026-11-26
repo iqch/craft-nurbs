@@ -1,0 +1,9 @@
+# NURBS Region contract
+
+`region::Region` links two distinct native periodic `NurbsPath` objects through optional `NodeId` references (`outer`, `inner`). A `region::Sources` adapter provides a borrowed periodic curve and its placement. `ObjectSet` implements this trait. Missing/non-periodic sources or equal IDs are invalid relationships; `Region::problem` returns an explanation and `outlines` returns an error. A host may preserve invalid editable states and show them as empty instead of deleting user data.
+
+The alpha profile has the same ordered spline representation as colored strokes, with values in [0,1]. `Region::new` sets profile [[0,1],[1,0]]. The field measures distances to flattened outer and inner boundaries, not merely control points. Outside the outer winding is transparent; inside the inner winding (and outer) is opaque. Between boundaries the profile argument is d_inner/(d_outer+d_inner). The algorithm does not require concentric contours. `region::Field::new` prepares geometry and `alpha(Point)` evaluates it. `sample_mask` produces an RGBA image over a specified bounding rectangle, supports a cancellation callback and bounds requests to 16,777,216 pixels.
+
+`prepare::PreparedRegion::new(&Region, &impl Sources, tolerance)` creates an outline and field in the resolved source frame. The `Region::frame` is applied to the raster request by `PreparedRegion::rasterize(request, &Paint)`. Do not apply that frame again in the caller. The paint is sampled in the resolved source/local frame. This direct evaluation is not guaranteed pixel-identical to VectorCraft's existing cached PNG mask adapter.
+
+The host owns references, geometry/style invalidation, animation evaluation and optional cache lifetime. Reprepare when either linked curve, its transform or the region profile changes. No GUI or fixed-size preview texture is required by the portable API.

@@ -1,0 +1,55 @@
+[workspace]
+resolver = "3"
+members = ["crates/craft-nurbs", "crates/craft-nurbs-math", "crates/geom", "crates/color", "crates/pathops", "crates/test-support"]
+
+[workspace.package]
+version = "0.21.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/iqch/craft-nurbs"
+
+[workspace.dependencies]
+craft-nurbs = { path = "crates/craft-nurbs" }
+craft-nurbs-math = { path = "crates/craft-nurbs-math" }
+vectorcraft-geom = { path = "crates/geom" }
+vectorcraft-color = { path = "crates/color" }
+vectorcraft-pathops = { path = "crates/pathops" }
+craft-nurbs-test-support = { path = "crates/test-support" }
+kurbo = { version = "0.13", features = ["serde"] }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+thiserror = "2"
+proptest = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "tiff", "bmp", "tga"] }
+vello_cpu = { version = "0.2", default-features = false, features = ["std", "png", "u8_pipeline", "f32_pipeline"] }
+linesweeper = "0.5"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+cognitive_complexity = "deny"
+too_many_arguments = "deny"
+wildcard_imports = "deny"
+dbg_macro = "warn"
+# Library code handles invalid input with Result/Option; see AGENTS.md.
+# Tests may unwrap (clippy.toml).
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

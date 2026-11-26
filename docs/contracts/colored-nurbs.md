@@ -1,0 +1,9 @@
+# Colored NURBS contract
+
+A colored NURBS is a native `model::Curve` with `colored: Some(colored::ColorStroke)`, not a separate converted path. Control-point colors are unassociated RGBA. `ColorStroke` selects RGB or HSV interpolation; its width, offset, gradient domains may use normalized parameter or normalized length as applicable. The gradient domain defaults to length, width and offset domains to parameter.
+
+`Profile` stores 2..=128 ordered [x,y] pairs with endpoints x=0 and x=1 and adjacent x separation >=1e-6. Interpolation is shape-preserving cubic with local range clamping. Width is a multiplier [0,2], offset [-1,1], opacity [0,1], and finite offset_amount has absolute bound 1e6. The default width is 1, offset 0, opacity 1. The base stroke width and paint are supplied by `StrokeSource` (e.g. `model::StrokeStyle`). The native fill geometry is separate from the expanded/offset stroke.
+
+Call `ColorStroke::validate` before using manually constructed profiles. `ColorStroke::strip(&NurbsPath, Affine, &impl StrokeSource, steps)` produces `Strip { outline, quads }`. Each `MeshQuad` has four positions and per-corner colors/opacities. Preserve quad order; overlapping translucent sections use the existing shared rasterizer's order and edge handling. Do not replace it with independent flat-colored triangles unless visual parity is established.
+
+The standalone `prepare::PreparedCurve::new`/`rasterize` path handles the minimal native fill and stroke model. A stroke with absent paint or zero width is not drawn. Host appearance effects, blend modes and resource patterns are not implicitly supported. `raster::draw_colored_quads` exposes the shared low-level draw function for an existing host Vello context, with a caller-provided ink conversion. See rasterization contract for output format.
