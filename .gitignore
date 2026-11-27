@@ -2,5 +2,6 @@
 /.cargo/config.toml
 *.log
 *.tmp
+*.zip
 .delta
 /.versions/
