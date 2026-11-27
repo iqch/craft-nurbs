@@ -45,10 +45,10 @@ impl PreparedCurve {
     }
     pub fn rasterize(&self, request: Request) -> Result<Raster, String> {
         if !self.visible { return raster::transparent(request); }
-        let mut target = raster::rasterize_fill(&self.outline, request, false, raster::paint_sampler(&self.fill, self.outline.bounding_box())?)?;
+        let mut target = raster::rasterize_fill_parallel(&self.outline, request, false, raster::paint_sampler(&self.fill, self.outline.bounding_box())?)?;
         if let Some(stroke) = &self.stroke {
             let layer = match stroke {
-                PreparedStroke::Plain { outline, paint } => raster::rasterize_fill(outline, request, false, raster::paint_sampler(paint, outline.bounding_box())?)?,
+                PreparedStroke::Plain { outline, paint } => raster::rasterize_fill_parallel(outline, request, false, raster::paint_sampler(paint, outline.bounding_box())?)?,
                 PreparedStroke::Colored(strip) => raster::rasterize_quads(&strip.outline, &strip.quads, request, 1.0, true, false)?,
             };
             raster::over(&mut target, &layer)?;
@@ -75,7 +75,7 @@ impl PreparedRegion {
     pub fn rasterize(&self, mut request: Request, paint: &Paint) -> Result<Raster, String> {
         request.view = request.view * self.frame;
         let sample = raster::paint_sampler(paint, self.outline.bounding_box())?;
-        raster::rasterize_fill(&self.outline, request, false, |p| {
+        raster::rasterize_fill_parallel(&self.outline, request, false, |p| {
             let mut c = sample(p);
             c[3] *= self.field.alpha(p) as f32;
             c
@@ -93,36 +93,77 @@ pub struct PreparedArea {
 impl PreparedArea {
     pub fn new(face: &crate::areas::Area) -> Self { Self { outline: face.outline.to_bezpath(), opacity: face.fill_opacity, blend: face.fill_blend } }
     pub fn rasterize(&self, request: Request, paint: &Paint) -> Result<Raster, String> {
-        self.rasterize_with(request, raster::paint_sampler(paint, self.outline.bounding_box())?)
+        self.rasterize_with_parallel(request, raster::paint_sampler(paint, self.outline.bounding_box())?)
     }
     pub fn rasterize_with(&self, request: Request, mut sample: impl FnMut(vectorcraft_geom::Point) -> [f32; 4]) -> Result<Raster, String> {
         raster::rasterize_fill(&self.outline, request, false, |p| { let mut c = sample(p); c[3] *= self.opacity; c })
     }
+    /// Thread-safe host sampler. Pixel order is unspecified when threads > 1.
+    pub fn rasterize_with_parallel(&self, request: Request, sample: impl Fn(vectorcraft_geom::Point) -> [f32; 4] + Sync) -> Result<Raster, String> {
+        raster::rasterize_fill_parallel(&self.outline, request, false, |p| { let mut c = sample(p); c[3] *= self.opacity; c })
+    }
 }
 
-/// Prepare the actual fill of a portable Areas object, respecting raster placement and regionColors.
-/// The image callback receives pixel coordinates and returns straight-alpha display-sRGB samples.
-/// It is the host's job to choose interpolation and report missing resources before rasterization.
-pub fn rasterize_area_material(
-    spec: &crate::areas::Areas, face: &crate::areas::Area, material: &crate::areas::Material,
-    request: Request, mut image: impl FnMut(&str, vectorcraft_geom::Point) -> [f32; 4],
-) -> Result<Raster, String> {
+// Resolve material placement before raster work; both callback contracts use the same plan.
+enum AreaMaterialPlan<'a> {
+    Paint(Paint),
+    Image { resource: &'a crate::areas::ImageResource, inverse: Affine },
+}
+fn area_material_plan<'a>(spec: &crate::areas::Areas, face: &crate::areas::Area, material: &'a crate::areas::Material) -> Result<AreaMaterialPlan<'a>, String> {
     use crate::areas::Material;
-    let prepared = PreparedArea::new(face);
     if spec.region_colors {
         if let Material::Raster { image: resource, enabled: true, .. } = material {
             let xf = spec.frame * crate::areas::raster_cover(spec, face, resource.as_ref())? * resource.xf;
             let inverse = xf.inverse();
             if !inverse.as_coeffs().iter().all(|v| v.is_finite()) { return Err("invalid area raster placement".into()); }
-            return prepared.rasterize_with(request, |p| {
-                let p = inverse * p;
-                if p.x < 0.0 || p.y < 0.0 || p.x >= f64::from(resource.width) || p.y >= f64::from(resource.height) { [0.0; 4] }
-                else { image(&resource.key, p) }
-            });
+            return Ok(AreaMaterialPlan::Image { resource, inverse });
         }
         let mut paint = material.color_paint().clone();
         if let Paint::Gradient(g) = &mut paint { g.transform(spec.frame); }
-        return prepared.rasterize(request, &paint);
+        return Ok(AreaMaterialPlan::Paint(paint));
     }
-    prepared.rasterize(request, &spec.common_appearance.fill)
+    Ok(AreaMaterialPlan::Paint(spec.common_appearance.fill.clone()))
+}
+fn image_sample(resource: &crate::areas::ImageResource, inverse: Affine, p: vectorcraft_geom::Point, mut image: impl FnMut(&str, vectorcraft_geom::Point) -> [f32; 4]) -> [f32; 4] {
+    let p = inverse * p;
+    if p.x < 0.0 || p.y < 0.0 || p.x >= f64::from(resource.width) || p.y >= f64::from(resource.height) { [0.0; 4] }
+    else { image(&resource.key, p) }
+}
+
+/// Legacy stateful image resolver: the image callback runs on the calling thread.
+pub fn rasterize_area_material(
+    spec: &crate::areas::Areas, face: &crate::areas::Area, material: &crate::areas::Material,
+    request: Request, mut image: impl FnMut(&str, vectorcraft_geom::Point) -> [f32; 4],
+) -> Result<Raster, String> {
+    let prepared = PreparedArea::new(face);
+    match area_material_plan(spec, face, material)? {
+        AreaMaterialPlan::Paint(paint) => prepared.rasterize(request, &paint),
+        AreaMaterialPlan::Image { resource, inverse } => prepared.rasterize_with(request, |p| image_sample(resource, inverse, p, &mut image)),
+    }
+}
+
+/// Concurrent image resolver using immutable host resources. No GUI callbacks on workers.
+pub fn rasterize_area_material_parallel(
+    spec: &crate::areas::Areas, face: &crate::areas::Area, material: &crate::areas::Material,
+    request: Request, image: impl Fn(&str, vectorcraft_geom::Point) -> [f32; 4] + Sync,
+) -> Result<Raster, String> {
+    let prepared = PreparedArea::new(face);
+    match area_material_plan(spec, face, material)? {
+        AreaMaterialPlan::Paint(paint) => prepared.rasterize(request, &paint),
+        AreaMaterialPlan::Image { resource, inverse } => prepared.rasterize_with_parallel(request, |p| image_sample(resource, inverse, p, &image)),
+    }
+}
+
+/// Prepare the Meta mesh once and reuse it for all bands and ROI calls.
+pub struct PreparedMeta {
+    pub outline: BezPath,
+    pub quads: Vec<crate::MeshQuad>,
+}
+impl PreparedMeta {
+    pub fn new(meta: &crate::sdf_meta::Rendered, subdivisions: usize) -> Self {
+        Self { outline: meta.outline.to_bezpath(), quads: meta.mesh.quads(subdivisions) }
+    }
+    pub fn rasterize(&self, request: Request) -> Result<Raster, String> {
+        raster::rasterize_quads(&self.outline, &self.quads, request, 1.0, false, true)
+    }
 }

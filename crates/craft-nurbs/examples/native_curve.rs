@@ -2,7 +2,7 @@
 use craft_nurbs::{ControlPoint, NodeId, NurbsPath, SamplingOptions, colored::ColorStroke,
     color::{Color, Paint}, geom::{Affine, Point},
     model::{Appearance, Curve, Object, ObjectSet, StrokeStyle},
-    prepare::PreparedCurve, raster::Request};
+    prepare::PreparedCurve, raster::{self, BandOptions, Request}};
 use std::collections::BTreeMap;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -22,7 +22,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("missing curve".into());
     };
     let prepared = PreparedCurve::new_with_sampling(curve, 0.025, Affine::IDENTITY, SamplingOptions::default())?;
-    let image = prepared.rasterize(Request { view: Affine::IDENTITY, x: 0, y: 0, width: 32, height: 32, threads: 1 })?;
+    let request = Request { view: Affine::IDENTITY, x: 0, y: 0, width: 32, height: 32, threads: 4 };
+    let image = raster::render_roi(request, BandOptions { rows_per_band: 8 }, |band| prepared.rasterize(band))?;
     assert_eq!(image.pixels.len(), 32 * 32 * 4);
     assert!(image.pixels.chunks_exact(4).any(|p| p[3] > 0));
     Ok(())

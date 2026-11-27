@@ -1,6 +1,6 @@
 # Host integration guide
 
-This describes the intended integration procedure, not already completed host migrations. CN.002/v0.2.0 is the validated baseline used by VC.044. CN.003 adds opt-in length-bounded sampling and awaits validation; existing consumers should stay on their pinned release until migrated.
+This describes the intended integration procedure, not already completed host migrations. CN.002/v0.2.0 is the validated baseline used by VC.044. CN.003 adds opt-in length-bounded sampling (release build passed, tests/commit unconfirmed); CN.004 adds per-request parallel and progressive raster APIs, validation pending; existing consumers should stay on their pinned release until migrated.
 
 ## Shared workflow
 
@@ -29,3 +29,12 @@ Standalone Rust build/test results are recorded; the host resolves one source fo
 ## CN.003 sampling integration
 
 Use `SamplingOptions::default()` (2 px maximum length, 0.25 px deviation) as an initial interactive quality, or supply 1 px for finer rendering. Other hosts can choose quality per render/request policy. Pass `view * xf` to the raw sampler or separate `view`, `xf` to the strip API. Cache the resulting strip at the global output metric, not the tile dimensions. In VC.044, the host call in `crates/render/src/nurbs_color.rs` currently derives a `steps` count from bounding-box size and keys the cache by `f.px`. Migration must change that call and cache key together; retain `crates/doc/src/hit.rs` legacy hit-test behavior unless separately migrated. Do not switch the host to an unpublished or untested tag.
+
+## CN.004 per-request scheduling
+
+- VectorCraft: native prepared raster APIs and `render_roi` can use per-request worker ceilings. The current application still calls its existing low-level quad adapter and does not automatically migrate to banded rendering. Keep the host ink callback semantics, snapshot document geometry and color profile; measure large colored strokes and Region fields before adopting.
+- AniCraft: use immutable evaluated snapshots, prepare once per frame/transform/quality, and choose the thread ceiling based on the host's concurrent frame/symbol render policy. Never schedule a full worker budget independently for each already-parallel host job.
+- ComposeCraft: for pull/ROI or scanline evaluation under its own scheduler, call the prepared raster with `threads: 1` or a deliberately partitioned budget. For a large standalone pull, consume `render_bands` or `stream_bands` and use the delivered global x/y and tightly packed rows. Native float32 remains outside this API.
+- PhotoCraft: possible integration, not yet implemented. A layer may reuse immutable preparation and request dirty rectangles, or stream a large region to a host-managed backing store. Do not write GUI resources from worker callbacks.
+
+The band height is a scheduling/memory granularity, independent of `SamplingOptions`. A fixed band partition is recommended for reproducible comparisons; serial versus parallel band jobs retain the same overlap order. Validate seams on the actual host content and measure before tuning. Use `try_recv` from the GUI event loop and discard superseded streams by dropping the handle. See the [rasterization contract](contracts/rasterization.md).

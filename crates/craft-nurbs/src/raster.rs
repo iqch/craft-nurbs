@@ -4,7 +4,7 @@ use crate::MeshQuad;
 use vectorcraft_color::Color;
 use vectorcraft_geom::{Affine, BezPath, CubicBez, ParamCurve, Point, Shape, Vec2};
 use vello_cpu::{RenderContext, peniko};
-const MESH_RASTER_MAX_PIXELS: usize = 4 << 20;
+pub(crate) const MESH_RASTER_MAX_PIXELS: usize = 4 << 20;
 const MESH_OUTLINE_MAX_EXTENT: f64 = (1u32 << 24) as f64;
 
 #[derive(Clone, Copy)]
@@ -528,9 +528,8 @@ pub fn rasterize_quads(outline: &BezPath, quads: &[MeshQuad], request: Request, 
     Ok(crop(&finish(ctx), request, halo))
 }
 
-/// Rasterize path coverage with an arbitrary host-provided straight-alpha sRGB sampler.
-/// `sample` is called in object coordinates; it may resolve raster assets or patterns.
-pub fn rasterize_fill(outline: &BezPath, request: Request, even_odd: bool, mut sample: impl FnMut(Point) -> [f32; 4]) -> Result<Raster, String> {
+// Coverage is computed once for the ROI. Separate band jobs can also parallelize this stage.
+fn fill_coverage(outline: &BezPath, request: Request, even_odd: bool) -> Result<Raster, String> {
     request.validate()?;
     let halo = 2;
     let mut ctx = new_context(request.width as u16 + 2 * halo, request.height as u16 + 2 * halo);
@@ -538,23 +537,48 @@ pub fn rasterize_fill(outline: &BezPath, request: Request, even_odd: bool, mut s
     ctx.set_fill_rule(if even_odd { peniko::Fill::EvenOdd } else { peniko::Fill::NonZero });
     ctx.set_paint(peniko::Color::WHITE);
     ctx.fill_path(outline);
-    let mut raster = crop(&finish(ctx), request, halo);
+    Ok(crop(&finish(ctx), request, halo))
+}
+
+fn shade_fill_band(request: Request, row: usize, pixels: &mut [u8], mut sample: impl FnMut(Point) -> [f32; 4]) {
     let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     let inverse = request.view.inverse();
-    for (i, pixel) in raster.pixels.chunks_exact_mut(4).enumerate() {
+    let width = request.width as usize;
+    for (i, pixel) in pixels.chunks_exact_mut(4).enumerate() {
         if pixel[3] == 0 { continue; }
-        let x = i % request.width as usize;
-        let y = i / request.width as usize;
+        let x = i % width;
+        let y = row + i / width;
         let p = inverse * Point::new(f64::from(request.x) + x as f64 + 0.5, f64::from(request.y) + y as f64 + 0.5);
         let [r, g, b, a] = sample(p);
         let a = a.clamp(0.0, 1.0) * f32::from(pixel[3]) / 255.0;
         pixel.copy_from_slice(&[q(r.clamp(0.0, 1.0) * a), q(g.clamp(0.0, 1.0) * a), q(b.clamp(0.0, 1.0) * a), q(a)]);
     }
+}
+
+/// Legacy serial sampler, including stateful host resource callbacks.
+/// `sample` is called in object coordinates, in row-major order on the calling thread.
+pub fn rasterize_fill(outline: &BezPath, request: Request, even_odd: bool, sample: impl FnMut(Point) -> [f32; 4]) -> Result<Raster, String> {
+    let mut raster = fill_coverage(outline, request, even_odd)?;
+    shade_fill_band(request, 0, &mut raster.pixels, sample);
+    Ok(raster)
+}
+
+/// Same coverage and sampling math as the serial API. Immutable samplers may be called
+/// concurrently and out of order, on disjoint pixel rows. Request.threads is a ceiling.
+pub fn rasterize_fill_parallel(outline: &BezPath, request: Request, even_odd: bool, sample: impl Fn(Point) -> [f32; 4] + Sync) -> Result<Raster, String> {
+    let mut raster = fill_coverage(outline, request, even_odd)?;
+    let width = request.width as usize;
+    let workers = crate::raster_parallel::workers(width * request.height as usize, request.threads);
+    // Preserve the caller's document-scoped color management on Rayon workers.
+    let cms = vectorcraft_color::cms::active();
+    crate::raster_parallel::for_each_band(&mut raster.pixels, width * 4, workers, |row, pixels| {
+        vectorcraft_color::cms::with_active(Arc::clone(&cms), || shade_fill_band(request, row, pixels, &sample));
+    });
     Ok(raster)
 }
 
 /// Prepared solid or gradient sampler. Patterns require a host resource resolver instead.
-pub fn paint_sampler(paint: &vectorcraft_color::Paint, bounds: vectorcraft_geom::Rect) -> Result<impl Fn(Point) -> [f32; 4] + '_, String> {
+pub fn paint_sampler(paint: &vectorcraft_color::Paint, bounds: vectorcraft_geom::Rect) -> Result<impl Fn(Point) -> [f32; 4] + Sync + '_, String> {
     use vectorcraft_color::{Paint, GradientKind};
     if matches!(paint, Paint::Pattern { .. }) { return Err("pattern paint requires a host sampler".into()); }
     let freeform = match paint {
@@ -590,6 +614,10 @@ pub fn over(target: &mut Raster, source: &Raster) -> Result<(), String> {
 /// The native SDF contour clips its gradient grid. Geometry is prepared in the local frame;
 /// use the composition's frame as part of request.view.
 pub fn rasterize_meta(meta: &crate::sdf_meta::Rendered, request: Request, subdivisions: usize) -> Result<Raster, String> {
-    let quads = meta.mesh.quads(subdivisions);
-    rasterize_quads(&meta.outline.to_bezpath(), &quads, request, 1.0, false, true)
+    crate::prepare::PreparedMeta::new(meta, subdivisions).rasterize(request)
 }
+
+// Banded orchestration shares the same Request and Raster contract.
+pub use crate::bands::{BandOptions, RasterBand, render_bands, render_roi};
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::bands::{RasterStream, StreamEvent, stream_bands};

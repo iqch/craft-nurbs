@@ -6,6 +6,7 @@ pub use vectorcraft_color as color;
 pub use vectorcraft_geom as geom;
 pub use vectorcraft_pathops as pathops;
 pub mod areas;
+pub mod bands;
 pub mod colored;
 pub mod model;
 pub mod prepare;

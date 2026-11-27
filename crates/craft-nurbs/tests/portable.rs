@@ -23,6 +23,10 @@ fn native_storage_and_region() {
     let image = region.rasterize(request(0,0,32,32), &Paint::solid(Color::WHITE)).unwrap();
     assert_eq!(image.pixels.len(), 32*32*4);
     assert!(image.pixels.chunks_exact(4).any(|p| p[3] > 0));
+    let roi = Request { view: Affine::scale(8.0), ..request(0,0,256,256) };
+    let serial = region.rasterize(roi, &Paint::solid(Color::WHITE)).unwrap();
+    let parallel = region.rasterize(Request { threads: 4, ..roi }, &Paint::solid(Color::WHITE)).unwrap();
+    assert_eq!(serial, parallel);
 }
 #[test]
 fn roi_uses_global_pixel_coordinates() {
@@ -53,6 +57,10 @@ fn partition_keeps_face_id() {
     assert_eq!(spec.faces[0].id, id);
     let json = serde_json::to_string(&spec).unwrap();
     assert_eq!(spec, serde_json::from_str::<areas::Areas>(&json).unwrap());
+    let prepared = craft_nurbs::prepare::PreparedArea::new(&spec.faces[0]);
+    let r = Request { view: Affine::scale(8.0), ..request(0,0,256,256) };
+    let sample = |p: Point| [p.x as f32 / 32.0, p.y as f32 / 32.0, 0.5, 0.7];
+    assert_eq!(prepared.rasterize_with(r, sample).unwrap(), prepared.rasterize_with_parallel(Request { threads: 4, ..r }, sample).unwrap());
 }
 #[test]
 fn meta_accepts_arbitrary_closed_paths() {
@@ -62,6 +70,7 @@ fn meta_accepts_arbitrary_closed_paths() {
     let prepared = sdf_meta::render(&spec, |id| set.meta_source(id)).unwrap();
     assert!(!prepared.outline.subpaths.is_empty());
     let image = raster::rasterize_meta(&prepared, request(0,0,32,32), 2).unwrap();
+    assert_eq!(image, craft_nurbs::prepare::PreparedMeta::new(&prepared, 2).rasterize(request(0,0,32,32)).unwrap());
     assert!(image.pixels.chunks_exact(4).any(|p| p[3] > 0));
 }
 

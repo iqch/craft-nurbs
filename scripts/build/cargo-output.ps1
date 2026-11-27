@@ -1,9 +1,9 @@
 param([ValidateSet('build','test','release')][string]$Mode = 'build')
 $ErrorActionPreference = 'Continue'
 $env:CARGO_TERM_COLOR = 'never'
-$revision = 'CN.003'
-$commitMessage = 'CN.003: Add arc-length sampling and pixel-space quality controls'
-# Regenerate the exact file list for every new delta. Do not stage local files by default.
+$revision = 'CN.004'
+$commitMessage = 'CN.004: Add parallel ROI rendering and progressive raster bands'
+# Regenerate the exact file list for every new (possibly cumulative) delta. Do not stage local files by default.
 $revisionFiles = @(
     'AGENTS.md'
     'CHANGELOG.md'
@@ -15,9 +15,12 @@ $revisionFiles = @(
     'crates/craft-nurbs-math/src/nurbs/path/sampling.rs'
     'crates/craft-nurbs-math/src/nurbs/path/sampling/tests.rs'
     'crates/craft-nurbs/examples/native_curve.rs'
+    'crates/craft-nurbs/src/bands.rs'
     'crates/craft-nurbs/src/colored.rs'
     'crates/craft-nurbs/src/lib.rs'
     'crates/craft-nurbs/src/prepare.rs'
+    'crates/craft-nurbs/src/raster.rs'
+    'crates/craft-nurbs/tests/bands.rs'
     'crates/craft-nurbs/tests/portable.rs'
     'docs/contracts/README.md'
     'docs/contracts/colored-nurbs.md'

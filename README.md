@@ -1,10 +1,10 @@
 # Craft NURBS
 
-**CN.003 — output-pixel arc-length sampling candidate**
+**CN.004 — per-request parallel ROI and progressive band rendering candidate**
 
 Craft NURBS is a GUI-independent Rust workspace for editable rational B-spline geometry, native vector objects, colored strokes, distance-based regions, partitioned areas, SDF Meta compositions and CPU rasterization. It is intended to be shared by VectorCraft, AniCraft and ComposeCraft. A host may embed the native objects in its own document or graph without depending on another application's executable or document engine.
 
-CN.001 (tag v0.1.0) passed the standalone Windows release build and 512 tests (one ignored). CN.002 (tag v0.2.0) passed the standalone Windows build and 906 tests (one ignored) and is used by VectorCraft VC.044. CN.003 adds opt-in length-bounded sampling and passed the Windows release build; workspace tests remain pending. Keep hosts pinned to their validated revision until migrated. No native float32 renderer, GPU backend, C ABI or Python binding is supplied by this revision.
+CN.001 (tag v0.1.0) passed the standalone Windows release build and 512 tests (one ignored). CN.002 (tag v0.2.0) passed the standalone Windows build and 906 tests (one ignored) and is used by VectorCraft VC.044. CN.003 adds opt-in length-bounded sampling and passed the Windows release build; workspace tests and the local commit are not confirmed. CN.004 adds parallel ROI rendering and native background band streams; validation pending. Keep hosts pinned to their validated revision until migrated. No native float32 renderer, GPU backend, C ABI or Python binding is supplied by this revision.
 
 ## Packages
 
@@ -17,7 +17,7 @@ CN.001 (tag v0.1.0) passed the standalone Windows release build and 512 tests (o
 | `vectorcraft-pathops` | Boolean operations, shape partitioning and stroke outlines |
 | `craft-nurbs-test-support` | Standalone geometric test helpers; not a runtime dependency |
 
-The five runtime packages retain the existing package names and version 0.22.0 for the API-breaking upstream integration. CN.003 is the development revision, not the Cargo package version or the storage schema version.
+The five runtime packages retain the existing package names and version 0.22.0 for the API-breaking upstream integration. CN.004 is the development revision, not the Cargo package version or the storage schema version.
 
 ## Build and test
 
@@ -31,7 +31,7 @@ For each revision, run checks and tests, then an optimized release build, then c
 .\scripts\build\build.cmd
 ```
 
-`build.cmd` runs all workspace tests and doctests, then the release build, then stages and commits only the files listed for the current delta in `scripts/build/cargo-output.ps1`. It reports each stage and the resulting commit hash; it exits nonzero if any Cargo command fails or reports warnings/errors, or if Git fails. Unrelated staged files or unfinished Git operations block the workflow. Other unstaged local files are left alone; inspect the remaining status after the run. The current local commit message is `CN.003: Add arc-length sampling and pixel-space quality controls`. Running again without changes does not create an empty commit. No push or tag is performed. Run `scripts\build\check.cmd` for tests only, without committing. The scripts use the existing target directory and locked dependencies, and stream diagnostics to stdout without extra log files.
+`build.cmd` runs all workspace tests and doctests, then the release build, then stages and commits only the files listed for the current cumulative delta (including uncommitted CN.003 files, if any) in `scripts/build/cargo-output.ps1`. It reports each stage and the resulting commit hash; it exits nonzero if any Cargo command fails or reports warnings/errors, or if Git fails. Unrelated staged files or unfinished Git operations block the workflow. Other unstaged local files are left alone; inspect the remaining status after the run. The current local commit message is `CN.004: Add parallel ROI rendering and progressive raster bands`. Running again without changes does not create an empty commit. No push or tag is performed. Run `scripts\build\check.cmd` for tests only, without committing. The scripts use the existing target directory and locked dependencies, and stream diagnostics to stdout without extra log files.
 
 ### Other platforms
 
@@ -45,7 +45,7 @@ cargo build --workspace --release
 
 Then review, stage and commit the intended changes using the revision-specific message above. The optional public API example can be run with `cargo run -p craft-nurbs --example native_curve`.
 
-CN.003 does not change the dependency graph. Preserve the validated CN.002 lockfile. CI is configured for Windows and Linux; inspect actual results before tagging a release.
+CN.003 and CN.004 do not change the dependency graph. Preserve the validated CN.002 lockfile. CI is configured for Windows and Linux; inspect actual results before tagging a release.
 
 ## Use from another application
 
@@ -56,7 +56,7 @@ Use the public `craft_nurbs` API and its `geom`, `color` and `pathops` re-export
 craft-nurbs = { path = "../craft-nurbs/crates/craft-nurbs" }
 ```
 
-The relative path is relative to the manifest containing the dependency; adjust it for nested host crates. In a host workspace, prefer a root `[workspace.dependencies]` entry and `craft-nurbs.workspace = true` in the consuming crate. For regular builds, use a Git dependency pinned to a verified commit or release tag (see [compatibility contract](docs/contracts/compatibility.md)). The validated baseline is v0.2.0; CN.003 has no release tag yet.
+The relative path is relative to the manifest containing the dependency; adjust it for nested host crates. In a host workspace, prefer a root `[workspace.dependencies]` entry and `craft-nurbs.workspace = true` in the consuming crate. For regular builds, use a Git dependency pinned to a verified commit or release tag (see [compatibility contract](docs/contracts/compatibility.md)). The validated baseline is v0.2.0; CN.003 and CN.004 have no confirmed release tag.
 
 ## Output-pixel sampling
 
@@ -71,6 +71,19 @@ let quality = SamplingOptions { max_segment_length_px: 2.0, max_deviation_px: 0.
 ```
 
 The limit is a maximum centerline subarc length, not a minimum spacing or fixed increment in `u`. See [geometry](docs/contracts/geometry.md) and [rasterization](docs/contracts/rasterization.md) for boundaries, limits and cache rules.
+
+## Parallel and progressive ROI rendering (CN.004)
+
+Choose a global `Request` with `threads` set per call. 0 or 1 selects serial raster work; larger values are ceilings (up to 64), not a guaranteed number of active CPUs. Prepared Curve/Region/Area rendering uses parallel immutable paint/alpha sampling; Colored NURBS and Meta retain the existing parallel quad shader. Use `raster::render_roi` to additionally parallelize coverage across independent bands within the existing single-result ROI limit. Use `render_bands` to consume an arbitrarily tall ROI incrementally, or native `stream_bands` to receive completed bands asynchronously with a bounded queue.
+
+```rust
+use craft_nurbs::raster::{self, BandOptions, Request};
+// Given `prepared: PreparedCurve` and the global pixel-space `view`:
+// let request = Request { view, x: 0, y: 0, width: 1920, height: 1080, threads: 8 };
+// let image = raster::render_roi(request, BandOptions::default(), |band| prepared.rasterize(band))?;
+```
+
+For host-owned scheduling, set `threads: 1` on the individual tile or scanline requests. Use `rasterize_fill_parallel`, `PreparedArea::rasterize_with_parallel` and `rasterize_area_material_parallel` for immutable `Fn + Sync` resource callbacks. Existing stateful `FnMut` image/fill callbacks remain serial. See [rasterization](docs/contracts/rasterization.md) for thread limits, color context, delivery order, cancellation, memory, and validation status. `PreparedMeta` lets hosts reuse tessellation across requests. No change to geometry sampling or pixel representation in CN.004.
 
 ## Integration workflow
 

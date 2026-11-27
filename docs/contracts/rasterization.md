@@ -31,3 +31,51 @@ CN.002 also rejects device-space quad outlines wider or taller than 2^24 pixels 
 `PreparedCurve::new_with_sampling(&Curve, tolerance, view, SamplingOptions)` supplies the output pixel metric at preparation time. For colored strokes it uses the new shared length-bounded sampler. Native fill and ordinary stroke still use the existing Bezier/path-ops representation; their geometry tolerance is a separate setting. General consumers that need length-bounded polylines may call `NurbsPath::sample_by_length` directly. The legacy `PreparedCurve::new(..., steps)` remains available.
 
 Use the same global `view` when rasterizing full frames, tiles and scanlines; prepare once and reuse. Cache keys must include the full relevant linear transform, sampling options, source and style revision (not just ROI size or zoom scalar). Reprepare when the metric or quality changes; the prepared object does not enforce this automatically. A pure translation does not require resampling. No wire, color format, alpha or ROI convention changes in CN.003.
+
+
+## Per-request parallel rendering (CN.004)
+
+`Request.threads` is a per-call ceiling: 0/1 = serial CPU raster work; 2..64 = up to that many active library pixel/band jobs; values above 64 are capped. A shared Rayon pool (or a host-installed Rayon pool on a synchronous call) executes native work. Small pixel jobs stay serial under the existing 32K-work-per-worker policy; band count, memory caps and pool availability may also reduce concurrency. No new dedicated Rayon pool per request, no mutation of process defaults. The host must coordinate total CPU budget across concurrent requests. WASM remains serial; background streaming is native-only.
+
+- `rasterize_fill_parallel(outline, request, even_odd, sample: impl Fn(Point) -> [f32; 4] + Sync)` uses the same full-ROI coverage mask and disjoint row shading. `PreparedCurve::rasterize`, `PreparedRegion::rasterize` and `PreparedArea::rasterize` use it automatically. `PreparedArea::rasterize_with_parallel` and `prepare::rasterize_area_material_parallel` accept immutable resource callbacks. `rasterize_fill`, `PreparedArea::rasterize_with` and the image callback of `rasterize_area_material` preserve their stateful serial contracts. Parallel samplers can be invoked out of order and must be reentrant and deterministic. Resolve assets and build immutable caches on the host before rendering; avoid GUI calls, stateful sampling or per-pixel global locks.
+- Existing quad row shading and Region `sample_mask` already use the shared worker policy. `PreparedMeta::new(&sdf_meta::Rendered, subdivisions)` caches the tessellated mesh and outline; `rasterize(Request)` uses the existing quad path. Keep the existing source-over order for translucent overlaps. No shared mutable Vello contexts across jobs.
+- Standalone coverage and edge spreading remain serial inside a single ordinary ROI call. For full pipeline concurrency, use independent band jobs via the APIs below. Each job has its own Vello context and original two-pixel halo, and uses the same global transform. Geometry/Meta tessellation can be reused, although the backend may still transform quads and prepare paints in each band. Caller-scoped CMS is captured and installed on workers and the stream coordinator; restore the prior context afterwards. Hold the host's document/resources immutable during a render.
+
+### Banded output
+
+```rust
+// use craft_nurbs::raster::{self, BandOptions, Request};
+// Given a prepared object and global request:
+// let options = BandOptions { rows_per_band: 128 };
+// let full = raster::render_roi(request, options, |r| prepared.rasterize(r))?;
+// raster::render_bands(request, options, |r| prepared.rasterize(r), |band| {
+//     // band.x, band.y: global origin. band.raster: finished RGBA8 block.
+//     // Copy or composite only the delivered rows.
+//     Ok(())
+// })?;
+```
+
+`render_roi` assembles one image and requires the existing 4 MP halo-inclusive request limit. `render_bands` accepts larger heights (including 4K/8K frames), without allocating the whole image; width remains <=65531 and global integer pixel coordinates must fit i32. Band height is at most `rows_per_band` (default 128, nonzero), reduced as required by each child's halo/size budget. The last band may be shorter. For wider regions split horizontally in the host. Concurrent batches contain at most the requested workers and a 4 MP sum of expanded band extents; this is a result-buffer budget, not a total working-set/RSS bound. Within a multi-band batch, child `Request.threads=1` prevents nested library fan-out. If the batch has one band, it retains the original worker limit. Render closure must honor the child request. Indexed collection preserves top-to-bottom delivery; `emit` runs serially on the calling thread, after a batch finishes. Partial earlier bands may already be delivered on error; do not mark a frame complete until `Ok(())`.
+
+### Native background stream
+
+```rust
+// use craft_nurbs::raster::{self, BandOptions, StreamEvent};
+// use std::sync::Arc;
+// let prepared = Arc::new(prepared);
+// let stream = raster::stream_bands(request, BandOptions::default(),
+//     move |r| prepared.rasterize(r))?;
+// loop {
+//     match stream.recv()? {
+//         StreamEvent::Band(band) => { /* commit rows in global coordinates */ }
+//         StreamEvent::Finished => break,
+//         StreamEvent::Failed(message) => return Err(message.into()),
+//     }
+// }
+```
+
+The render closure must be `Fn(Request) -> Result<Raster, String> + Sync + Send + 'static`. Move an Arc snapshot into it; borrow-free ownership keeps the host responsive and safe across shutdown. No async runtime required. `RasterStream::recv`, `recv_timeout`, and `try_recv` use standard mpsc error types. For UI, poll `try_recv` without blocking; Empty means no event yet, disconnection before a terminal event is an error. Two queued events plus one bounded batch may be outstanding. Each `Band` is final for its ROI; bands are delivered in increasing global y, after all jobs in a batch finish. `Finished` signals success; `Failed(String)` signals a returned renderer error. Drop the stream or call `cancel(self)` to request cancellation: no new batches start once cancellation is observed; an already-started batch can finish, and Drop does not join or interrupt a running sample. Dropping the receiver also unblocks a blocked send. Discard results belonging to an obsolete document/frame revision. Do not assume a panic is a normal terminal event; handle channel disconnection. A coordinator OS thread is additional to the raster worker ceiling, but does not multiply the active band jobs. Multiple streams require host-side resource budgeting.
+
+### Validation and limitations
+
+CN.004 keeps the existing wire schema, RGBA8 premultiplied display-sRGB output, geometry and pixel-sampling quality controls. New tests cover full-ROI serial/parallel shade equality, simple full-vs-banded coverage, negative origins, translucent quad order, Region and Areas samplers, ordered large ROI delivery, invalid requests, errors, background CMS/termination and concurrent-job budget. The Rust toolchain was not available when this delta was authored; compilation, tests, arbitrary curved/tiled seam parity, runtime performance and host integration remain unverified. Compare fixed band partitions across worker counts; confirm actual direct-vs-banded output for complex curves and all materials before enabling by default. Lower band height to expose more concurrent jobs or to reduce latency; larger bands may reduce repeated geometry setup. No guaranteed speedup or total-memory ceiling.

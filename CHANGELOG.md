@@ -1,5 +1,12 @@
 # Changelog
 
+## CN.004 — parallel ROI and progressive raster bands candidate (2026-11-27)
+
+- Honor `Request.threads` for immutable fill/gradient, Region alpha and Areas material samplers; preserve serial `FnMut` APIs. Existing colored quad/Meta row shading stays ordered.
+- Add `BandOptions`, `render_roi`, `render_bands` and native `stream_bands`; bound concurrent bands and queue, deliver top to bottom, avoid nested library worker fan-out. Propagate caller-scoped color management to all workers.
+- Add reusable `PreparedMeta`, native worker error/cancellation handling, and tests for ROI, overlap, scoped CMS, budget and ordered delivery. No new dependencies or wire-format changes.
+- Cumulative delta includes CN.003. Windows tests, release build and local revision-labelled commit pending; no tag or host migration.
+
 ## CN.003 — output-pixel arc-length sampling candidate (2026-11-27)
 
 - Add shared rational knot-span sampling with explicit maximum segment length and deviation in the full output-pixel metric; preserve original parameters and editable source geometry.
