@@ -1,5 +1,5 @@
 //! Standalone preparation. Host effects and layer blending are intentionally outside this API.
-use crate::{colored::Strip, model::{Curve, LineCap, LineJoin, StrokeStyle}, raster::{self, Raster, Request}};
+use crate::{SamplingOptions, colored::Strip, model::{Curve, LineCap, LineJoin, StrokeStyle}, raster::{self, Raster, Request}};
 use vectorcraft_color::Paint;
 use vectorcraft_geom::{Affine, BezPath, PathData, Shape};
 use vectorcraft_pathops::{Cap, Join};
@@ -22,13 +22,24 @@ fn plain_outline(path: &BezPath, stroke: &StrokeStyle) -> BezPath {
 }
 impl PreparedCurve {
     pub fn new(curve: &Curve, tolerance: f64, steps: usize) -> Result<Self, String> {
+        Self::prepare(curve, tolerance, |colored, style| colored.strip(&curve.path, curve.xf, style, steps))
+    }
+    /// Prepare once for the global output transform used by all subsequent ROI requests.
+    /// The explicit length cap affects colored centerline tessellation; fill and plain
+    /// stroke keep their existing Bezier/path-ops representation and geometry tolerance.
+    pub fn new_with_sampling(curve: &Curve, tolerance: f64, view: Affine, sampling: SamplingOptions) -> Result<Self, String> {
+        sampling.validate().map_err(|e| e.to_string())?;
+        if !view.as_coeffs().iter().all(|v| v.is_finite()) { return Err("invalid sampling transform".into()); }
+        Self::prepare(curve, tolerance, |colored, style| colored.strip_with_sampling(&curve.path, curve.xf, style, view, sampling))
+    }
+    fn prepare(curve: &Curve, tolerance: f64, colored_strip: impl FnOnce(&crate::colored::ColorStroke, &StrokeStyle) -> Result<Strip, String>) -> Result<Self, String> {
         if !curve.opacity.is_finite() || !tolerance.is_finite() || tolerance <= 0.0 || !curve.xf.as_coeffs().iter().all(|v| v.is_finite()) { return Err("invalid curve preparation".into()); }
         let mut outline = curve.path.to_bezpath(tolerance).map_err(|e| e.to_string())?;
         outline.apply_affine(curve.xf);
         let style = &curve.appearance.stroke;
         let stroke = if !style.width.is_finite() || style.width < 0.0 { return Err("invalid stroke width".into()); }
         else if style.width == 0.0 || style.paint.is_none() { None }
-        else if let Some(colored) = &curve.colored { Some(PreparedStroke::Colored(colored.strip(&curve.path, curve.xf, style, steps)?)) }
+        else if let Some(colored) = &curve.colored { Some(PreparedStroke::Colored(colored_strip(colored, style)?)) }
         else { Some(PreparedStroke::Plain { outline: plain_outline(&outline, style), paint: style.paint.clone() }) };
         Ok(Self { outline, fill: curve.appearance.fill.clone(), stroke, opacity: curve.opacity.clamp(0.0, 1.0), visible: curve.visible })
     }

@@ -510,6 +510,25 @@ impl NurbsPath {
         }
         result.with_pastes(pasted)
     }
+    /// Materialize open replacement intervals once for the rational length sampler.
+    pub(super) fn sampling_pastes(&self) -> Result<Vec<(f64, f64, Self, f64, f64)>, NurbsError> {
+        let mut parts = Vec::new();
+        if !self.pasted.iter().any(|p| p.enabled && !p.curve.periodic) { return Ok(parts); }
+        let frames = Frames::new(self)?;
+        for p in self.pasted.iter().filter(|p| p.enabled && !p.curve.periodic) {
+            let (a, b) = frames.interval(p)?;
+            let first = frames.parameter(p.anchors.first().ok_or(NurbsError::Paste)?.coordinate, p.mode)?;
+            let child = frames.materialize(p)?;
+            for (start, end) in interval_parts((a, b), self.periodic) {
+                let shift = if self.periodic { (a - start).ceil() } else { 0.0 };
+                let x = ((start + shift - a) / (b - a)).clamp(0.0, 1.0);
+                let y = ((end + shift - a) / (b - a)).clamp(0.0, 1.0);
+                parts.push((start, end, child.clone(), if first <= a + EPS { x } else { 1.0 - x }, if first <= a + EPS { y } else { 1.0 - y }));
+            }
+        }
+        parts.sort_by(|a, b| a.0.total_cmp(&b.0));
+        Ok(parts)
+    }
     /// Evaluate a bounded sample batch, preparing pasted frames once per subtree.
     pub fn colored_samples(&self, parameters: &[f64], hsv: bool) -> Result<Vec<(Point, [f64; 4])>, NurbsError> {
         if parameters.len() > 32769 {

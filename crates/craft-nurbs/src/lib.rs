@@ -1,7 +1,7 @@
 //! Host-independent native NURBS objects and CPU rendering.
 #![forbid(unsafe_code)]
 pub use craft_nurbs_math::nurbs;
-pub use craft_nurbs_math::{ControlPoint, NurbsCurve, NurbsError, NurbsPath, NurbsPaste, PasteAnchor, PasteMode};
+pub use craft_nurbs_math::{ControlPoint, CurveSample, SamplingOptions, NurbsCurve, NurbsError, NurbsPath, NurbsPaste, PasteAnchor, PasteMode};
 pub use vectorcraft_color as color;
 pub use vectorcraft_geom as geom;
 pub use vectorcraft_pathops as pathops;

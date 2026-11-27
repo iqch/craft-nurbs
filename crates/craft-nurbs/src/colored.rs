@@ -1,5 +1,5 @@
 //! Editable colored NURBS strokes. Profiles are shape-preserving cubic interpolants.
-use crate::{MeshQuad, model::StrokeSource};
+use crate::{MeshQuad, SamplingOptions, model::{StrokeSource, StrokeStyle}};
 use serde::{Deserialize, Serialize};
 use vectorcraft_color::Paint;
 use vectorcraft_geom::nurbs::{NurbsPath, mix_color};
@@ -233,8 +233,67 @@ impl ColorStroke {
         }
         us.sort_by(f64::total_cmp);
         us.dedup_by(|a, b| (*a - *b).abs() < 1e-10);
-        let values = curve.colored_samples(&us, self.interpolation == ColorMode::Hsv).map_err(|e| e.to_string())?;
+        self.strip_parameters(curve, xf, &stroke, &us, None)
+    }
+    /// Sample the composed centerline in output pixels. `xf` places the curve in the
+    /// strip's coordinate system, `view` maps that system to the global pixel grid.
+    /// Geometry/paint coordinates and existing profile domains do not change.
+    pub fn strip_with_sampling(&self, curve: &NurbsPath, xf: Affine, stroke: &impl StrokeSource, view: Affine, options: SamplingOptions) -> Result<Strip, String> {
+        self.validate()?;
+        let stroke = stroke.stroke_style();
+        let mut required = Vec::new();
+        for (domain, profile) in [(self.width_domain, &self.width), (self.offset_domain, &self.offset)] {
+            if domain == Domain::Parameter { required.extend(profile.points.iter().map(|p| p[0])); }
+        }
+        if self.gradient_domain == Domain::Parameter && let Paint::Gradient(g) = &stroke.paint {
+            required.extend(g.gradient.stops.iter().map(|s| f64::from(s.offset)).filter(|u| (0.0..=1.0).contains(u)));
+        }
+        let metric = view * xf;
+        let samples = curve.sample_by_length_with_parameters(metric, options, &required).map_err(|e| e.to_string())?;
+        // Preserve length-domain profile keys in the existing placed-geometry metric,
+        // even when the view is anisotropic. Inversion here uses the sampled chord table.
+        let mut lengths = vec![0.0];
+        for pair in samples.windows(2) {
+            lengths.push(lengths.last().copied().unwrap_or(0.0) + (xf * pair[0].point).distance(xf * pair[1].point));
+        }
+        let total = lengths.last().copied().unwrap_or(0.0);
+        let mut keys = Vec::new();
+        for (domain, profile) in [(self.width_domain, &self.width), (self.offset_domain, &self.offset)] {
+            if domain == Domain::Length { keys.extend(profile.points.iter().map(|p| p[0])); }
+        }
+        if self.gradient_domain == Domain::Length && let Paint::Gradient(g) = &stroke.paint {
+            keys.extend(g.gradient.stops.iter().map(|s| f64::from(s.offset)));
+        }
+        let mut us: Vec<_> = samples.iter().map(|s| s.u).collect();
+        if total > 1e-12 {
+            for key in keys.into_iter().filter(|k| *k > 0.0 && *k < 1.0) {
+                let length = key * total;
+                let i = lengths.partition_point(|&l| l <= length).clamp(1, lengths.len() - 1);
+                let span = lengths[i] - lengths[i - 1];
+                if span > 0.0 {
+                    let u = samples[i - 1].u + (samples[i].u - samples[i - 1].u) * ((length - lengths[i - 1]) / span);
+                    if u > samples[i - 1].u && u < samples[i].u { us.push(u); }
+                }
+            }
+        }
+        if us.len() > 32769 { return Err("too many colored NURBS samples".into()); }
+        us.sort_by(f64::total_cmp);
+        us.dedup();
+        // Reevaluate original RGB/HSV, not colors produced during homogeneous subdivision.
+        self.strip_parameters(curve, xf, &stroke, &us, Some((view, options.max_segment_length_px)))
+    }
+    fn strip_parameters(&self, curve: &NurbsPath, xf: Affine, stroke: &StrokeStyle, us: &[f64], limit: Option<(Affine, f64)>) -> Result<Strip, String> {
+        let values = curve.colored_samples(us, self.interpolation == ColorMode::Hsv).map_err(|e| e.to_string())?;
         let points: Vec<Point> = values.iter().map(|v| xf * v.0).collect();
+        if let Some((view, max_step)) = limit {
+            let [a, b, c, d, _, _] = view.as_coeffs();
+            let metric = Affine::new([a, b, c, d, 0.0, 0.0]);
+            if points.windows(2).any(|pair| {
+                let delta = pair[1] - pair[0];
+                let length = (metric * Point::new(delta.x, delta.y)).distance(Point::ZERO);
+                !length.is_finite() || length > max_step * (1.0 + 1e-8)
+            }) { return Err("colored NURBS pixel spacing exceeds numerical limits".into()); }
+        }
         let mut lengths = vec![0.0];
         for p in points.windows(2) {
             lengths.push(lengths.last().copied().unwrap_or(0.0) + p[0].distance(p[1]));
@@ -262,7 +321,7 @@ impl ColorStroke {
             let color = self.paint_at(&stroke.paint, values.get(i).map(|v| v.1).unwrap_or([1.0; 4]), coord(self.gradient_domain, u, l));
             ribs.push((center, normal * half, color));
         }
-        strip::build(&ribs, &points, curve.is_periodic(), &stroke, &self.opacity)
+        strip::build(&ribs, &points, curve.is_periodic(), stroke, &self.opacity)
     }
 }
 #[cfg(test)]

@@ -1,6 +1,6 @@
 # Host integration guide
 
-This describes the intended integration procedure, not already completed host migrations. CN.001 is the validated shared baseline; VC.037 uses tag v0.1.0. CN.002 updates the common crates for upstream VectorCraft 0.24.1 and remains a candidate until tested. Existing consumers should remain pinned to CN.001 until migrated.
+This describes the intended integration procedure, not already completed host migrations. CN.002/v0.2.0 is the validated baseline used by VC.044. CN.003 adds opt-in length-bounded sampling and awaits validation; existing consumers should stay on their pinned release until migrated.
 
 ## Shared workflow
 
@@ -25,3 +25,7 @@ Proposed integration: native curve objects as graph source data, with an image-g
 ## Definition of a validated integration
 
 Standalone Rust build/test results are recorded; the host resolves one source for shared types; old data remains readable; native objects round-trip; required rendered cases agree with the intended semantics; and known warnings/errors are handled. Report any remaining differences explicitly. Until then, the integration is experimental.
+
+## CN.003 sampling integration
+
+Use `SamplingOptions::default()` (2 px maximum length, 0.25 px deviation) as an initial interactive quality, or supply 1 px for finer rendering. Other hosts can choose quality per render/request policy. Pass `view * xf` to the raw sampler or separate `view`, `xf` to the strip API. Cache the resulting strip at the global output metric, not the tile dimensions. In VC.044, the host call in `crates/render/src/nurbs_color.rs` currently derives a `steps` count from bounding-box size and keys the cache by `f.px`. Migration must change that call and cache key together; retain `crates/doc/src/hit.rs` legacy hit-test behavior unless separately migrated. Do not switch the host to an unpublished or untested tag.

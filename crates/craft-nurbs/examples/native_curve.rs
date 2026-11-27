@@ -1,5 +1,5 @@
 //! Create, serialize, restore and rasterize a native colored NURBS object.
-use craft_nurbs::{ControlPoint, NodeId, NurbsPath, colored::ColorStroke,
+use craft_nurbs::{ControlPoint, NodeId, NurbsPath, SamplingOptions, colored::ColorStroke,
     color::{Color, Paint}, geom::{Affine, Point},
     model::{Appearance, Curve, Object, ObjectSet, StrokeStyle},
     prepare::PreparedCurve, raster::Request};
@@ -21,7 +21,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let Some(Object::Curve(curve)) = restored.objects.get(&NodeId(1)) else {
         return Err("missing curve".into());
     };
-    let prepared = PreparedCurve::new(curve, 0.025, 64)?;
+    let prepared = PreparedCurve::new_with_sampling(curve, 0.025, Affine::IDENTITY, SamplingOptions::default())?;
     let image = prepared.rasterize(Request { view: Affine::IDENTITY, x: 0, y: 0, width: 32, height: 32, threads: 1 })?;
     assert_eq!(image.pixels.len(), 32 * 32 * 4);
     assert!(image.pixels.chunks_exact(4).any(|p| p[3] > 0));

@@ -100,3 +100,25 @@ fn portable_paint_sampler_honors_repeat_and_reflect() {
     let b = sample(p(0.875));
     for k in 0..4 { assert!((a[k] - b[k]).abs() < 1e-5); }
 }
+
+#[test]
+fn length_sampled_colored_stroke_raster_roi() {
+    use craft_nurbs::{SamplingOptions, colored::ColorStroke, model::StrokeStyle, prepare::{PreparedCurve, PreparedStroke}};
+    let mut c = curve(3.0, 13.0);
+    c.path = NurbsPath::from_controls(vec![ControlPoint::new(Point::new(3.0,8.0),1.0), ControlPoint::new(Point::new(8.0,3.0),3.0), ControlPoint::new(Point::new(13.0,12.0),1.0)]).unwrap();
+    c.appearance.fill = Paint::None;
+    c.appearance.stroke = StrokeStyle::new(Paint::solid(Color::WHITE), 2.0);
+    c.colored = Some(ColorStroke::default());
+    let view = Affine::scale(2.0);
+    let quality = SamplingOptions::default();
+    let prepared = PreparedCurve::new_with_sampling(&c, 0.025, view, quality).unwrap();
+    let coarse = PreparedCurve::new_with_sampling(&c, 0.025, view, SamplingOptions { max_segment_length_px: 8.0, max_deviation_px: 0.25 }).unwrap();
+    let count = |p: &PreparedCurve| match &p.stroke { Some(PreparedStroke::Colored(strip)) => strip.quads.len(), _ => 0 };
+    assert!(count(&prepared) > count(&coarse));
+    let full = prepared.rasterize(Request { view, ..request(0,0,32,32) }).unwrap();
+    let roi = prepared.rasterize(Request { view, ..request(4,5,20,20) }).unwrap();
+    assert!(full.pixels.chunks_exact(4).any(|p| p[3] > 0));
+    for y in 0..20 {
+        assert_eq!(&full.pixels[((y+5)*32+4)*4..((y+5)*32+24)*4], &roi.pixels[y*20*4..(y+1)*20*4]);
+    }
+}

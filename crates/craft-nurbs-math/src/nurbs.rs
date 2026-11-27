@@ -14,7 +14,7 @@ pub const MAX_CONTROLS: usize = 4096;
 pub mod debris;
 #[path = "nurbs/path.rs"]
 pub mod path;
-pub use path::{NurbsPaste, NurbsPath, PasteAnchor, PasteMode};
+pub use path::{CurveSample, NurbsPaste, NurbsPath, PasteAnchor, PasteMode, SamplingOptions};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ControlPoint {

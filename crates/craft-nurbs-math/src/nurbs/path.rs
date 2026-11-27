@@ -367,3 +367,7 @@ mod order;
 #[path = "path/paste.rs"]
 mod paste;
 pub use paste::{NurbsPaste, PasteAnchor, PasteMode};
+
+#[path = "path/sampling.rs"]
+mod sampling;
+pub use sampling::{CurveSample, SamplingOptions};

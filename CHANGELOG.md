@@ -1,12 +1,19 @@
 # Changelog
 
-## CN.002 — upstream 0.24.1 integration candidate (2026-11-26)
+## CN.003 — output-pixel arc-length sampling candidate (2026-11-27)
+
+- Add shared rational knot-span sampling with explicit maximum segment length and deviation in the full output-pixel metric; preserve original parameters and editable source geometry.
+- Add `ColorStroke::strip_with_sampling` and `PreparedCurve::new_with_sampling`; retain legacy parameter-grid APIs, existing wire schema and dependencies.
+- Add geometry, paste, periodic, quality and raster ROI regressions. Windows release build succeeded (13.04 s, zero warnings/errors); tests and host migration pending.
+- Automate the check/test, release build and revision-labelled local commit workflow in build.cmd. Stop on diagnostics or failures; stage only the explicit delta file list, never push or tag automatically.
+
+## CN.002 — upstream 0.24.1 integration (2026-11-26)
 
 - Import upstream geometry, color and path operations; retain NURBS re-exports and standalone test support.
 - Adopt chunked Anchors, bounded flattening, curvature, new gradients and path operations. Pin upstream craft-libs and its linesweeper; share the upstream ecolor/emath revisions.
 - Adapt native paint and SDF samplers to gradient spread. Add flat anchor wire and spread regressions.
 - Bump workspace packages to 0.22.0 for Rust API changes. ObjectSet envelope schema remains 1; new paints are not guaranteed to downgrade.
-- Standalone build/test and Cargo lock refresh pending. Do not publish a release tag until validated.
+- Subsequently validated on Windows (906 passed, one ignored); published v0.2.0 at `21a29737b1fd432074923d0f5a118a4329a90f82` and integrated in VectorCraft VC.044.
 
 ## CN.001 — initial extraction (2026-11-26)
 

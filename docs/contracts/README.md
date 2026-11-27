@@ -1,6 +1,6 @@
 # Contract index
 
-Baseline: CN.002, integrating common upstream VectorCraft 0.24.1 code. Rust package version 0.22.0; ObjectSet storage schema 1. No frozen ABI. CN.002 validation pending; CN.001 remains the validated baseline.
+Development: CN.003, adding opt-in output-pixel arc-length sampling. Rust package version 0.22.0; ObjectSet storage schema 1. No frozen ABI. CN.002/v0.2.0 remains the validated baseline; CN.003 awaits Rust validation.
 
 | Contract | Source of implementation |
 | --- | --- |
