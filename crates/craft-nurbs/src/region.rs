@@ -1,9 +1,9 @@
 //! Native distance-based NURBS regions, independent of document storage.
 use crate::{NodeId, colored::Profile};
 use serde::{Deserialize, Serialize};
-use vectorcraft_geom::{Affine, BezPath, Point, Rect};
+use craft_nurbs_geom::{Affine, BezPath, Point, Rect};
 #[cfg(test)]
-use vectorcraft_geom::Shape;
+use craft_nurbs_geom::Shape;
 use crate::NurbsPath;
 
 /// Resolve a native periodic curve and its placement in the source coordinate system.
@@ -107,23 +107,23 @@ impl Tree {
         let mut last = Point::ZERO;
         let mut start = Point::ZERO;
         let mut overflow = false;
-        vectorcraft_geom::kurbo::flatten(path.iter(), tolerance, |el| {
+        craft_nurbs_geom::kurbo::flatten(path.iter(), tolerance, |el| {
             if edges.len() >= 32768 {
                 overflow = true;
                 return;
             }
             match el {
-                vectorcraft_geom::kurbo::PathEl::MoveTo(p) => {
+                craft_nurbs_geom::kurbo::PathEl::MoveTo(p) => {
                     last = p;
                     start = p;
                 }
-                vectorcraft_geom::kurbo::PathEl::LineTo(p) => {
+                craft_nurbs_geom::kurbo::PathEl::LineTo(p) => {
                     if p != last {
                         edges.push(Edge { a: last, b: p });
                     }
                     last = p;
                 }
-                vectorcraft_geom::kurbo::PathEl::ClosePath => {
+                craft_nurbs_geom::kurbo::PathEl::ClosePath => {
                     if last != start {
                         edges.push(Edge { a: last, b: start });
                     }
@@ -289,10 +289,10 @@ mod nurbs_region_tests {
     }
     #[test]
     fn nurbs_region_spatial_index_matches_bruteforce() {
-        let outer = vectorcraft_geom::kurbo::Circle::new(Point::new(50.0, 50.0), 45.0).to_path(0.01);
+        let outer = craft_nurbs_geom::kurbo::Circle::new(Point::new(50.0, 50.0), 45.0).to_path(0.01);
         let tree = Tree::from_path(&outer, 0.005).unwrap();
         let mut flattened = BezPath::new();
-        vectorcraft_geom::kurbo::flatten(outer.iter(), 0.005, |el| flattened.push(el));
+        craft_nurbs_geom::kurbo::flatten(outer.iter(), 0.005, |el| flattened.push(el));
         for x in 0..20 {
             for y in 0..20 {
                 let p = Point::new(x as f64 * 5.1, y as f64 * 5.3);

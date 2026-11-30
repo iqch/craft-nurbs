@@ -1,7 +1,7 @@
 //! Shared IDs and rendering data. NodeId is an opaque host-assigned u64, not a document dependency.
 use serde::{Deserialize, Serialize};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_geom::{Affine, Point, PathData};
+use craft_nurbs_color::{Color, Paint};
+use craft_nurbs_geom::{Affine, Point, PathData};
 
 /// Stable per-document object id. Never reused.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -173,8 +173,8 @@ impl ObjectSet {
             _ => Err("SDF Meta source is not a native curve or closed vector path".into()),
         }
     }
-    /// Resolve base and divider curves to the exact pathops input used by VectorCraft.
-    pub fn area_inputs(&self, spec: &crate::areas::Areas) -> Result<Vec<vectorcraft_pathops::Shape>, String> {
+    /// Resolve base and divider curves to the shared path-operations input.
+    pub fn area_inputs(&self, spec: &crate::areas::Areas) -> Result<Vec<craft_nurbs_pathops::Shape>, String> {
         let mut shapes = Vec::new();
         for (index, id) in std::iter::once(spec.base).chain(spec.dividers.iter().copied()).enumerate() {
             let Some(Object::Curve(c)) = self.objects.get(&id) else { return Err(format!("missing native area curve {id}")); };
@@ -182,7 +182,7 @@ impl ObjectSet {
             if index != 0 && !c.visible { continue; }
             let bare = c.path.clone().with_pastes(vec![]).map_err(|e| e.to_string())?;
             let path = crate::areas::outline(&(bare, c.xf, c.path.is_periodic()))?;
-            shapes.push(vectorcraft_pathops::Shape::new(path, vectorcraft_geom::FillRule::NonZero, id.0));
+            shapes.push(craft_nurbs_pathops::Shape::new(path, craft_nurbs_geom::FillRule::NonZero, id.0));
         }
         Ok(shapes)
     }

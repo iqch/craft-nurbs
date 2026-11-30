@@ -1,9 +1,9 @@
 [package]
-name = "vectorcraft-geom"
+name = "craft-nurbs-geom"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VectorCraft geom"
+description = "Host-independent path geometry and geometry primitives"
 
 [lints]
 workspace = true

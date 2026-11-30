@@ -2,8 +2,8 @@
 //! coverage tests can't change it: overlapping ellipses, rectangles and stars (even-odd and
 //! non-zero, repeated keys for Merge) at a few counts.
 
-use vectorcraft_geom::{FillRule, PathData, Point, Rect, SubPath, shapes};
-use vectorcraft_pathops::{PathfinderOp, Shape, pathfinder};
+use craft_nurbs_geom::{FillRule, PathData, Point, Rect, SubPath, shapes};
+use craft_nurbs_pathops::{PathfinderOp, Shape, pathfinder};
 
 fn shapes_of(n: usize, seed: u64) -> Vec<Shape> {
     let mut r = seed | 1;

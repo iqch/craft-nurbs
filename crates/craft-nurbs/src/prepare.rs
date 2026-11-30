@@ -1,8 +1,8 @@
 //! Standalone preparation. Host effects and layer blending are intentionally outside this API.
 use crate::{SamplingOptions, colored::Strip, model::{Curve, LineCap, LineJoin, StrokeStyle}, raster::{self, Raster, Request}};
-use vectorcraft_color::Paint;
-use vectorcraft_geom::{Affine, BezPath, PathData, Shape};
-use vectorcraft_pathops::{Cap, Join};
+use craft_nurbs_color::Paint;
+use craft_nurbs_geom::{Affine, BezPath, PathData, Shape};
+use craft_nurbs_pathops::{Cap, Join};
 
 pub struct PreparedCurve {
     pub outline: BezPath,
@@ -18,7 +18,7 @@ pub enum PreparedStroke {
 fn plain_outline(path: &BezPath, stroke: &StrokeStyle) -> BezPath {
     let cap = match stroke.cap { LineCap::Butt => Cap::Butt, LineCap::Round => Cap::Round, LineCap::Square => Cap::Square };
     let join = match stroke.join { LineJoin::Miter => Join::Miter, LineJoin::Round => Join::Round, LineJoin::Bevel => Join::Bevel };
-    vectorcraft_pathops::outline_stroke(&PathData::from_bezpath(path), stroke.width, cap, join, stroke.miter_limit).to_bezpath()
+    craft_nurbs_pathops::outline_stroke(&PathData::from_bezpath(path), stroke.width, cap, join, stroke.miter_limit).to_bezpath()
 }
 impl PreparedCurve {
     pub fn new(curve: &Curve, tolerance: f64, steps: usize) -> Result<Self, String> {
@@ -88,18 +88,18 @@ impl PreparedRegion {
 pub struct PreparedArea {
     pub outline: BezPath,
     pub opacity: f32,
-    pub blend: vectorcraft_color::BlendMode,
+    pub blend: craft_nurbs_color::BlendMode,
 }
 impl PreparedArea {
     pub fn new(face: &crate::areas::Area) -> Self { Self { outline: face.outline.to_bezpath(), opacity: face.fill_opacity, blend: face.fill_blend } }
     pub fn rasterize(&self, request: Request, paint: &Paint) -> Result<Raster, String> {
         self.rasterize_with_parallel(request, raster::paint_sampler(paint, self.outline.bounding_box())?)
     }
-    pub fn rasterize_with(&self, request: Request, mut sample: impl FnMut(vectorcraft_geom::Point) -> [f32; 4]) -> Result<Raster, String> {
+    pub fn rasterize_with(&self, request: Request, mut sample: impl FnMut(craft_nurbs_geom::Point) -> [f32; 4]) -> Result<Raster, String> {
         raster::rasterize_fill(&self.outline, request, false, |p| { let mut c = sample(p); c[3] *= self.opacity; c })
     }
     /// Thread-safe host sampler. Pixel order is unspecified when threads > 1.
-    pub fn rasterize_with_parallel(&self, request: Request, sample: impl Fn(vectorcraft_geom::Point) -> [f32; 4] + Sync) -> Result<Raster, String> {
+    pub fn rasterize_with_parallel(&self, request: Request, sample: impl Fn(craft_nurbs_geom::Point) -> [f32; 4] + Sync) -> Result<Raster, String> {
         raster::rasterize_fill_parallel(&self.outline, request, false, |p| { let mut c = sample(p); c[3] *= self.opacity; c })
     }
 }
@@ -124,7 +124,7 @@ fn area_material_plan<'a>(spec: &crate::areas::Areas, face: &crate::areas::Area,
     }
     Ok(AreaMaterialPlan::Paint(spec.common_appearance.fill.clone()))
 }
-fn image_sample(resource: &crate::areas::ImageResource, inverse: Affine, p: vectorcraft_geom::Point, mut image: impl FnMut(&str, vectorcraft_geom::Point) -> [f32; 4]) -> [f32; 4] {
+fn image_sample(resource: &crate::areas::ImageResource, inverse: Affine, p: craft_nurbs_geom::Point, mut image: impl FnMut(&str, craft_nurbs_geom::Point) -> [f32; 4]) -> [f32; 4] {
     let p = inverse * p;
     if p.x < 0.0 || p.y < 0.0 || p.x >= f64::from(resource.width) || p.y >= f64::from(resource.height) { [0.0; 4] }
     else { image(&resource.key, p) }
@@ -133,7 +133,7 @@ fn image_sample(resource: &crate::areas::ImageResource, inverse: Affine, p: vect
 /// Legacy stateful image resolver: the image callback runs on the calling thread.
 pub fn rasterize_area_material(
     spec: &crate::areas::Areas, face: &crate::areas::Area, material: &crate::areas::Material,
-    request: Request, mut image: impl FnMut(&str, vectorcraft_geom::Point) -> [f32; 4],
+    request: Request, mut image: impl FnMut(&str, craft_nurbs_geom::Point) -> [f32; 4],
 ) -> Result<Raster, String> {
     let prepared = PreparedArea::new(face);
     match area_material_plan(spec, face, material)? {
@@ -145,7 +145,7 @@ pub fn rasterize_area_material(
 /// Concurrent image resolver using immutable host resources. No GUI callbacks on workers.
 pub fn rasterize_area_material_parallel(
     spec: &crate::areas::Areas, face: &crate::areas::Area, material: &crate::areas::Material,
-    request: Request, image: impl Fn(&str, vectorcraft_geom::Point) -> [f32; 4] + Sync,
+    request: Request, image: impl Fn(&str, craft_nurbs_geom::Point) -> [f32; 4] + Sync,
 ) -> Result<Raster, String> {
     let prepared = PreparedArea::new(face);
     match area_material_plan(spec, face, material)? {

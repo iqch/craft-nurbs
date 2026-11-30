@@ -317,22 +317,50 @@ dependencies = [
 
 [[package]]
 name = "craft-nurbs"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
+ "craft-nurbs-color",
+ "craft-nurbs-geom",
  "craft-nurbs-math",
+ "craft-nurbs-pathops",
  "image",
  "rayon",
  "serde",
  "serde_json",
- "vectorcraft-color",
- "vectorcraft-geom",
- "vectorcraft-pathops",
  "vello_cpu",
 ]
 
 [[package]]
+name = "craft-nurbs-color"
+version = "0.23.0"
+dependencies = [
+ "craft-cms",
+ "craft-color-ui",
+ "craft-theme",
+ "kurbo",
+ "moxcms",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "craft-nurbs-geom"
+version = "0.23.0"
+dependencies = [
+ "craft-nurbs-math",
+ "craft-nurbs-test-support",
+ "kurbo",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "craft-nurbs-math"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "kurbo",
  "proptest",
@@ -342,12 +370,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "craft-nurbs-test-support"
-version = "0.22.0"
+name = "craft-nurbs-pathops"
+version = "0.23.0"
 dependencies = [
+ "craft-nurbs-geom",
+ "craft-nurbs-test-support",
+ "kurbo",
+ "linesweeper",
+ "proptest",
+ "thiserror",
+]
+
+[[package]]
+name = "craft-nurbs-test-support"
+version = "0.23.0"
+dependencies = [
+ "craft-nurbs-geom",
  "kurbo",
  "proptest",
- "vectorcraft-geom",
 ]
 
 [[package]]
@@ -1680,46 +1720,6 @@ name = "utf_types"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
-
-[[package]]
-name = "vectorcraft-color"
-version = "0.22.0"
-dependencies = [
- "craft-cms",
- "craft-color-ui",
- "craft-theme",
- "kurbo",
- "moxcms",
- "proptest",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "vectorcraft-geom"
-version = "0.22.0"
-dependencies = [
- "craft-nurbs-math",
- "craft-nurbs-test-support",
- "kurbo",
- "proptest",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "vectorcraft-pathops"
-version = "0.22.0"
-dependencies = [
- "craft-nurbs-test-support",
- "kurbo",
- "linesweeper",
- "proptest",
- "thiserror",
- "vectorcraft-geom",
-]
 
 [[package]]
 name = "vello_common"

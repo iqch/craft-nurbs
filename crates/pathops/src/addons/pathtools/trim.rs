@@ -3,7 +3,7 @@
 //! of its stretches removed ([`without_spans`]).
 
 use kurbo::{ParamCurve, Point};
-use vectorcraft_geom::{Anchor, AnchorKind, SubPath};
+use craft_nurbs_geom::{Anchor, AnchorKind, SubPath};
 
 /// A parameter this close to a segment's end is its anchor.
 const END: f64 = 1e-6;

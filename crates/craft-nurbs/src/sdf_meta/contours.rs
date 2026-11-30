@@ -1,7 +1,7 @@
 //! Marching triangles with shared edge keys: deterministic joins, disconnected
 //! islands and holes, without ambiguous marching-square diagonal cases.
 use std::collections::{BTreeMap, BTreeSet};
-use vectorcraft_geom::{BezPath, PathData, Point, Rect};
+use craft_nurbs_geom::{BezPath, PathData, Point, Rect};
 type Edge = (usize, usize);
 
 pub(super) fn extract(values: &[f64], cols: usize, rows: usize, bounds: Rect, level: f64) -> Result<PathData, String> {

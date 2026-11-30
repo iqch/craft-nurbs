@@ -15,7 +15,7 @@
 //! [`circles_of_radius`].
 
 use kurbo::{CubicBez, ParamCurve, Point, Vec2};
-use vectorcraft_geom::PathData;
+use craft_nurbs_geom::PathData;
 
 mod on_segments;
 #[cfg(test)]

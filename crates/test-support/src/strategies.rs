@@ -1,7 +1,7 @@
 //! Proptest strategies for geometry.
 
 use proptest::prelude::*;
-use vectorcraft_geom::{Anchor, PathData, Point, Rect, SubPath};
+use craft_nurbs_geom::{Anchor, PathData, Point, Rect, SubPath};
 
 
 // ---------------------------------------------------------------- geometry
@@ -56,12 +56,12 @@ pub fn polygon_path(pts: &[Point]) -> PathData {
 
 /// An axis-aligned ellipse as a path.
 pub fn arb_ellipse() -> impl Strategy<Value = PathData> {
-    arb_rect().prop_map(vectorcraft_geom::shapes::ellipse)
+    arb_rect().prop_map(craft_nurbs_geom::shapes::ellipse)
 }
 
 /// Rectangles, ellipses and star-shaped polygons.
 pub fn arb_closed_shape() -> impl Strategy<Value = PathData> {
-    prop_oneof![arb_rect().prop_map(vectorcraft_geom::shapes::rectangle), arb_ellipse(), arb_star_polygon().prop_map(|p| polygon_path(&p)),]
+    prop_oneof![arb_rect().prop_map(craft_nurbs_geom::shapes::rectangle), arb_ellipse(), arb_star_polygon().prop_map(|p| polygon_path(&p)),]
 }
 
 /// A random cubic Bézier path (open or closed, possibly several subpaths, arbitrary handles).

@@ -1,7 +1,7 @@
 use super::{Composition, Method, contours, validate_path};
 use crate::{NodeId, raster::GradientGrid};
-use vectorcraft_color::{Color, GradientKind, Paint, freeform::ModelField};
-use vectorcraft_geom::{PathData, PathEl, Point, Rect};
+use craft_nurbs_color::{Color, GradientKind, Paint, freeform::ModelField};
+use craft_nurbs_geom::{PathData, PathEl, Point, Rect};
 
 /// Prepared component: one polygon distance scan gives both sign and distance.
 pub struct Input {
@@ -26,7 +26,7 @@ impl Input {
         };
         let mut edges = Vec::new();
         let (mut start, mut last) = (None, None);
-        vectorcraft_geom::flatten(path.to_bezpath().iter(), tolerance.max(0.001), |el| match el {
+        craft_nurbs_geom::flatten(path.to_bezpath().iter(), tolerance.max(0.001), |el| match el {
             PathEl::MoveTo(p) => {
                 start = Some(p);
                 last = Some(p);
@@ -131,7 +131,7 @@ impl Field {
                 .min_by(|a, b| a.bounds.center().distance_squared(p).total_cmp(&b.bounds.center().distance_squared(p)))
             {
                 let c = c.color(p);
-                let rgb = vectorcraft_color::cms::active().srgb_to_rgb([c[0], c[1], c[2]]);
+                let rgb = craft_nurbs_color::cms::active().srgb_to_rgb([c[0], c[1], c[2]]);
                 return (Color::rgb(rgb[0], rgb[1], rgb[2]), c[3]);
             }
             return (Color::BLACK, 0.0);
@@ -140,7 +140,7 @@ impl Field {
             return (Color::BLACK, 0.0);
         }
         let rgb = rgb.map(|v| srgb(v / alpha) as f32);
-        let rgb = vectorcraft_color::cms::active().srgb_to_rgb(rgb);
+        let rgb = craft_nurbs_color::cms::active().srgb_to_rgb(rgb);
         (Color::rgb(rgb[0], rgb[1], rgb[2]), (alpha / total).clamp(0.0, 1.0) as f32)
     }
 }

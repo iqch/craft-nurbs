@@ -1,8 +1,8 @@
 //! Colored strip geometry: standard caps and joins, retaining cross-width shading.
 use super::{Profile, Strip};
 use crate::{LineCap, LineJoin, MeshQuad, model::StrokeStyle};
-use vectorcraft_color::Color;
-use vectorcraft_geom::{BezPath, Point, Vec2};
+use craft_nurbs_color::Color;
+use craft_nurbs_geom::{BezPath, Point, Vec2};
 #[derive(Clone, Copy)]
 struct Rib {
     left: Point,

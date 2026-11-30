@@ -1,6 +1,6 @@
 # Craft NURBS
 
-**CN.004 — per-request parallel ROI and progressive band rendering candidate**
+**CN.006 — host-independent package boundary (candidate)**
 
 Craft NURBS is a GUI-independent Rust workspace for editable rational B-spline geometry, native vector objects, colored strokes, distance-based regions, partitioned areas, SDF Meta compositions and CPU rasterization. It is intended to be shared by VectorCraft, AniCraft and ComposeCraft. A host may embed the native objects in its own document or graph without depending on another application's executable or document engine.
 
@@ -12,51 +12,46 @@ CN.001 (tag v0.1.0) passed the standalone Windows release build and 512 tests (o
 | --- | --- |
 | `craft-nurbs` | Primary native model, host adapters, preparation and CPU rasterization API |
 | `craft-nurbs-math` | Validated NURBS mathematics and editable topology |
-| `vectorcraft-geom` | Common paths and geometry types, including compatibility re-exports |
-| `vectorcraft-color` | Color models, gradients, paints and color management |
-| `vectorcraft-pathops` | Boolean operations, shape partitioning and stroke outlines |
+| `craft-nurbs-geom` | Common paths and geometry types, including compatibility re-exports |
+| `craft-nurbs-color` | Color models, gradients, paints and color management |
+| `craft-nurbs-pathops` | Boolean operations, shape partitioning and stroke outlines |
 | `craft-nurbs-test-support` | Standalone geometric test helpers; not a runtime dependency |
 
-The five runtime packages retain the existing package names and version 0.22.0 for the API-breaking upstream integration. CN.004 is the development revision, not the Cargo package version or the storage schema version.
+CN.006 renames the three extracted support packages to neutral identities. All six workspace packages use version 0.23.0; the ObjectSet schema stays 1. CN.005 (upstream 0.25.1 import) was withdrawn and is not a release.
 
 ## Build and test
 
 Requires Rust 1.95 or later, Cargo, and access to crates.io and the pinned storytold/craft-libs and egui Git sources for the initial dependency download. No adjacent VectorCraft checkout, Python, Qt, FFmpeg or GUI runtime is required by the workspace manifests.
 
-For each revision, run checks and tests, then an optimized release build, then commit the validated revision locally. Stop at any failure or warning.
-
-### Windows (from the repository root)
+For CN.006, the maintainer-authorized Windows build workflow validates before Git publication. From the repository root:
 
 ```powershell
+.\scripts\build\check.cmd
 .\scripts\build\build.cmd
 ```
 
-`build.cmd` runs all workspace tests and doctests, then the release build, then stages and commits only the files listed for the current cumulative delta (including uncommitted CN.003 files, if any) in `scripts/build/cargo-output.ps1`. It reports each stage and the resulting commit hash; it exits nonzero if any Cargo command fails or reports warnings/errors, or if Git fails. Unrelated staged files or unfinished Git operations block the workflow. Other unstaged local files are left alone; inspect the remaining status after the run. The current local commit message is `CN.004: Add parallel ROI rendering and progressive raster bands`. Running again without changes does not create an empty commit. No push or tag is performed. Run `scripts\build\check.cmd` for tests only, without committing. The scripts use the existing target directory and locked dependencies, and stream diagnostics to stdout without extra log files.
+Both entry points quarantine only known, unchanged CN.005-only files to a printed TEMP backup path and reject unexpected content. They verify that the lockfile has no product package identities. `check.cmd` runs workspace tests and doctests; `build.cmd` runs them and the optimized release build. All Cargo commands use `--locked`; the supplied lock is a deterministic migration of the CN.004 snapshot, not a new dependency resolution. If Cargo rejects it, inspect the mismatch before changing dependency pins. `check.cmd` never changes Git. After all checks and release build pass without diagnostics, `build.cmd` stages only the reviewed revision paths, creates a revision-labelled commit when needed, and pushes the current branch to the verified `origin` (iqch/craft-nurbs), without force or tags. Unrelated staged files or tracked edits outside the delta (except unstaged local `.gitignore`) block publication. Untracked local files are not added. A failed push retains the local commit and returns failure; retry after resolving the remote issue. Do not clean target. For validation without Git publication, run `powershell -NoProfile -File scripts/build/cargo-output.ps1 validate` from the root.
 
-### Other platforms
-
-Run the equivalent commands in order, stopping at each failure or warning:
+Equivalent Cargo commands (after the CN.005 cleanup, if applicable):
 
 ```sh
-cargo test --workspace --all-targets
-cargo test --workspace --doc
-cargo build --workspace --release
+cargo test --locked --workspace --all-targets
+cargo test --locked --workspace --doc
+cargo build --locked --workspace --release
 ```
 
-Then review, stage and commit the intended changes using the revision-specific message above. The optional public API example can be run with `cargo run -p craft-nurbs --example native_curve`.
-
-CN.003 and CN.004 do not change the dependency graph. Preserve the validated CN.002 lockfile. CI is configured for Windows and Linux; inspect actual results before tagging a release.
+Stop on errors or warnings. The automatic commit message is: `CN.006: Restore host-independent Craft NURBS package boundary`.
 
 ## Use from another application
 
-Use the public `craft_nurbs` API and its `geom`, `color` and `pathops` re-exports when practical. All hosts must resolve the shared types from the same Cargo source within one dependency graph. Do not mix a copied geometry crate with the Git dependency. The following is a local development example for sibling checkouts:
+Use the public `craft_nurbs` API and its `geom`, `color` and `pathops` re-exports when practical. All hosts must resolve the shared types from the same Cargo source within one dependency graph. Do not mix types from different package identities. A host may retain its own geometry/color/pathops packages and adapt them explicitly at its NURBS boundary. The following is a local development example for sibling checkouts:
 
 ```toml
 [dependencies]
 craft-nurbs = { path = "../craft-nurbs/crates/craft-nurbs" }
 ```
 
-The relative path is relative to the manifest containing the dependency; adjust it for nested host crates. In a host workspace, prefer a root `[workspace.dependencies]` entry and `craft-nurbs.workspace = true` in the consuming crate. For regular builds, use a Git dependency pinned to a verified commit or release tag (see [compatibility contract](docs/contracts/compatibility.md)). The validated baseline is v0.2.0; CN.003 and CN.004 have no confirmed release tag.
+The relative path is relative to the manifest containing the dependency; adjust it for nested host crates. In a host workspace, prefer a root `[workspace.dependencies]` entry and `craft-nurbs.workspace = true` in the consuming crate. For regular builds, use a Git dependency pinned to a verified commit or release tag (see [compatibility contract](docs/contracts/compatibility.md)). The validated baseline is v0.2.0; CN.003, CN.004 and CN.006 have no confirmed release tag.
 
 ## Output-pixel sampling
 

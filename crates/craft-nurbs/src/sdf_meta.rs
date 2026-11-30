@@ -1,7 +1,7 @@
 //! Native SDF Meta compositions, field preparation and contour extraction.
 use crate::{NodeId, model::Appearance};
 use serde::{Deserialize, Serialize};
-use vectorcraft_geom::{Affine, PathData};
+use craft_nurbs_geom::{Affine, PathData};
 mod contours;
 mod field;
 pub use field::{Field, Input, Rendered, Source, render};

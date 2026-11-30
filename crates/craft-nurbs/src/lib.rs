@@ -2,9 +2,9 @@
 #![forbid(unsafe_code)]
 pub use craft_nurbs_math::nurbs;
 pub use craft_nurbs_math::{ControlPoint, CurveSample, SamplingOptions, NurbsCurve, NurbsError, NurbsPath, NurbsPaste, PasteAnchor, PasteMode};
-pub use vectorcraft_color as color;
-pub use vectorcraft_geom as geom;
-pub use vectorcraft_pathops as pathops;
+pub use craft_nurbs_color as color;
+pub use craft_nurbs_geom as geom;
+pub use craft_nurbs_pathops as pathops;
 pub mod areas;
 pub mod bands;
 pub mod colored;

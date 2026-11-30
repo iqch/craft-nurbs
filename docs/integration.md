@@ -5,14 +5,14 @@ This describes the intended integration procedure, not already completed host mi
 ## Shared workflow
 
 1. Build and test this repository independently. Review Cargo's first resolution, fix diagnostics, commit the lockfile and pin a known commit after validation.
-2. In the host repository, point dependencies to the same shared commit (or a coordinated local checkout during development). Remove old duplicate workspace members and switch old import paths to re-exports or the shared packages. Audit the host's test helpers and direct dependencies before removal; they may still be needed for host-specific tests.
+2. Pin the neutral NURBS packages to one verified commit. Host geometry, color and pathops may be separate application packages. Keep the host API and implement explicit conversion or share neutral types only when contracts match. Never replace an entire host workspace dependency just to add NURBS.
 3. Preserve the host document format. Integrate the native Rust types and host adapters, resolve identifiers and image resources, and compare visual output and save/reopen behavior. The standalone ObjectSet is optional; it does not automatically migrate a host document.
 4. Keep edit/animation state in the host. Prepare on change, reuse geometry across ROI requests, render and composite with the host color/alpha contract. Test the actual consumer build.
 5. Changes to shared algorithms go to this repository. Changes to UI, timeline, graph evaluation, host document or caching orchestration go to the host repository. Link to the pinned contracts from host documentation.
 
 ## VectorCraft
 
-Use the existing compatibility re-exports and `AreaHost`, `AreaAppearance`, `RasterResource`, `StrokeSource`, `region::Sources` and SDF source resolver. The existing app renderer may call the shared low-level colored quad implementation with its own ink callback. Retain old document semantics and the cached Region mask adapter until parity is demonstrated. Check corner/periodic/pasted editing, colored strokes, linked and copied Areas materials, raster placement, SDF Meta contours, gradients, old document open/save/reopen and undo. Do not delete inactive or duplicate crates in VectorCraft until the external dependencies resolve correctly. Windows icon changes are a separate host task, not shared library work.
+Use the existing compatibility re-exports and `AreaHost`, `AreaAppearance`, `RasterResource`, `StrokeSource`, `region::Sources` and SDF source resolver. The existing app renderer may call the shared low-level colored quad implementation with its own ink callback. Retain old document semantics and the cached Region mask adapter until parity is demonstrated. Check corner/periodic/pasted editing, colored strokes, linked and copied Areas materials, raster placement, SDF Meta contours, gradients, old document open/save/reopen and undo. For VectorCraft 0.25.1 restore the local upstream geometry/color/pathops members and adapt the NURBS boundary; do not transplant its new API into this library. See [host boundary](contracts/host-boundary.md). Windows icon changes are a separate host task, not shared library work.
 
 ## AniCraft
 
@@ -38,3 +38,5 @@ Use `SamplingOptions::default()` (2 px maximum length, 0.25 px deviation) as an 
 - PhotoCraft: possible integration, not yet implemented. A layer may reuse immutable preparation and request dirty rectangles, or stream a large region to a host-managed backing store. Do not write GUI resources from worker callbacks.
 
 The band height is a scheduling/memory granularity, independent of `SamplingOptions`. A fixed band partition is recommended for reproducible comparisons; serial versus parallel band jobs retain the same overlap order. Validate seams on the actual host content and measure before tuning. Use `try_recv` from the GUI event loop and discard superseded streams by dropping the handle. See the [rasterization contract](contracts/rasterization.md).
+
+CN.006 supersedes the CN.005 candidate. The previous whole-package replacement procedure is historical, not a prescription for future integrations.

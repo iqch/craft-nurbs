@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 
 use kurbo::{CubicBez, Line, ParamCurve, ParamCurveNearest, PathSeg, Point, Rect, Vec2};
-use vectorcraft_geom::path::measured_arclen;
-use vectorcraft_geom::{Anchor, AnchorKind, Anchors, PathData, SubPath};
+use craft_nurbs_geom::path::measured_arclen;
+use craft_nurbs_geom::{Anchor, AnchorKind, Anchors, PathData, SubPath};
 
 use crate::boolean::{Seg, segs_to_subpath};
 use crate::fit::{end_tangent, fit_cubics, fit_single, fit_single_from, is_straight, largest_second_difference, sample, start_tangent, unit};

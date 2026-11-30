@@ -1,9 +1,9 @@
 //! Editable colored NURBS strokes. Profiles are shape-preserving cubic interpolants.
 use crate::{MeshQuad, SamplingOptions, model::{StrokeSource, StrokeStyle}};
 use serde::{Deserialize, Serialize};
-use vectorcraft_color::Paint;
-use vectorcraft_geom::nurbs::{NurbsPath, mix_color};
-use vectorcraft_geom::{Affine, BezPath, Point, Vec2};
+use craft_nurbs_color::Paint;
+use craft_nurbs_geom::nurbs::{NurbsPath, mix_color};
+use craft_nurbs_geom::{Affine, BezPath, Point, Vec2};
 mod strip;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -179,7 +179,7 @@ impl ColorStroke {
             Paint::Gradient(g) => {
                 // Only stop colors, alpha and positions matter; ignore gradient geometry/midpoints.
                 let stops = &g.gradient.stops;
-                let rgba = |s: &vectorcraft_color::GradientStop| {
+                let rgba = |s: &craft_nurbs_color::GradientStop| {
                     let c = s.color.to_rgb();
                     [f64::from(c[0]), f64::from(c[1]), f64::from(c[2]), f64::from(s.opacity)]
                 };
@@ -187,10 +187,10 @@ impl ColorStroke {
                 let mut after = None;
                 for s in stops {
                     let x = f64::from(s.offset);
-                    if x <= t && before.is_none_or(|p: &vectorcraft_color::GradientStop| p.offset <= s.offset) {
+                    if x <= t && before.is_none_or(|p: &craft_nurbs_color::GradientStop| p.offset <= s.offset) {
                         before = Some(s);
                     }
-                    if x > t && after.is_none_or(|p: &vectorcraft_color::GradientStop| p.offset > s.offset) {
+                    if x > t && after.is_none_or(|p: &craft_nurbs_color::GradientStop| p.offset > s.offset) {
                         after = Some(s);
                     }
                 }
@@ -328,9 +328,9 @@ impl ColorStroke {
 mod tests {
     use super::*;
     use crate::model::StrokeStyle;
-    use vectorcraft_color::Color;
-    use vectorcraft_geom::Shape;
-    use vectorcraft_geom::nurbs::ControlPoint;
+    use craft_nurbs_color::Color;
+    use craft_nurbs_geom::Shape;
+    use craft_nurbs_geom::nurbs::ControlPoint;
     #[test]
     fn nurbs_color_profiles_bounds_and_asymmetric_opacity() {
         let s = ColorStroke {

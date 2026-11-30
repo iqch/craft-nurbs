@@ -1,5 +1,13 @@
 # Changelog
 
+## CN.006 — independent package boundary candidate (2026-11-30)
+
+- Withdraw the unvalidated CN.005 0.25.1 import and restore the supplied CN.004 snapshot. Restore its dependency pins and old `bounds()` semantics.
+- Rename the three owned support packages to `craft-nurbs-geom`, `craft-nurbs-color`, and `craft-nurbs-pathops`; migrate Rust imports and workspace package version to 0.23.0. Keep the public `craft_nurbs::{geom,color,pathops}` facade and schema 1.
+- Replace the product-specific default thread environment key with `CRAFT_NURBS_RENDER_THREADS`; host adapters translate old settings. No NURBS algorithm changes.
+- Preserve attribution, historical swatch identifiers and legacy ICC profile names; these are data compatibility, not application dependencies.
+- Guard the lockfile against product package identities and quarantine the withdrawn candidate-only files by SHA256. Restore the maintainer-authorized automatic revision commit and normal origin push after successful tests, doctests and release build. Check-only remains non-publishing; no automatic tags. Standalone and host checks pending.
+
 ## CN.004 — parallel ROI and progressive raster bands candidate (2026-11-27)
 
 - Honor `Request.threads` for immutable fill/gradient, Region alpha and Areas material samplers; preserve serial `FnMut` APIs. Existing colored quad/Meta row shading stays ordered.

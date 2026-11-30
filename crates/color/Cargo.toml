@@ -1,9 +1,9 @@
 [package]
-name = "vectorcraft-color"
+name = "craft-nurbs-color"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VectorCraft color"
+description = "Host-independent color, paint, gradients and color management"
 
 [lints]
 workspace = true

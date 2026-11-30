@@ -1,8 +1,8 @@
 //! Shared CPU quad rasterizer. The host supplies its display/ink color conversion.
 use std::sync::Arc;
 use crate::MeshQuad;
-use vectorcraft_color::Color;
-use vectorcraft_geom::{Affine, BezPath, CubicBez, ParamCurve, Point, Shape, Vec2};
+use craft_nurbs_color::Color;
+use craft_nurbs_geom::{Affine, BezPath, CubicBez, ParamCurve, Point, Shape, Vec2};
 use vello_cpu::{RenderContext, peniko};
 pub(crate) const MESH_RASTER_MAX_PIXELS: usize = 4 << 20;
 const MESH_OUTLINE_MAX_EXTENT: f64 = (1u32 << 24) as f64;
@@ -20,7 +20,7 @@ struct ShadedQuad {
 }
 pub fn draw_colored_quads(ctx: &mut RenderContext, view: Affine, outline: &BezPath, quads: &[MeshQuad], options: QuadOptions, ink: &impl Fn(&Color, f32) -> peniko::Color) -> bool {
     let strip_pixels = options.strip_pixels;
-    let dev = view.transform_rect_bbox(vectorcraft_geom::Shape::bounding_box(outline));
+    let dev = view.transform_rect_bbox(craft_nurbs_geom::Shape::bounding_box(outline));
     if ![dev.x0, dev.y0, dev.x1, dev.y1].iter().all(|v| v.is_finite())
         || dev.width() > MESH_OUTLINE_MAX_EXTENT
         || dev.height() > MESH_OUTLINE_MAX_EXTENT
@@ -42,7 +42,7 @@ pub fn draw_colored_quads(ctx: &mut RenderContext, view: Affine, outline: &BezPa
                 let right = (x as f64 + 512.0).min(x1);
                 let bottom = (y as f64 + 512.0).min(y1);
                 ctx.set_transform(Affine::IDENTITY);
-                ctx.push_clip_layer(&vectorcraft_geom::Rect::new(x as f64, y as f64, right, bottom).to_path(0.1));
+                ctx.push_clip_layer(&craft_nurbs_geom::Rect::new(x as f64, y as f64, right, bottom).to_path(0.1));
                 quad_region(
                     ctx,
                     view,
@@ -149,9 +149,9 @@ pub fn grown_outline(path: &BezPath, grow: f64) -> BezPath {
         return path.clone();
     }
     let mut rings: Vec<Vec<Point>> = Vec::new();
-    vectorcraft_geom::flatten(path, 0.1, |el| match el {
-        vectorcraft_geom::PathEl::MoveTo(p) => rings.push(vec![p]),
-        vectorcraft_geom::PathEl::LineTo(p) => {
+    craft_nurbs_geom::flatten(path, 0.1, |el| match el {
+        craft_nurbs_geom::PathEl::MoveTo(p) => rings.push(vec![p]),
+        craft_nurbs_geom::PathEl::LineTo(p) => {
             if let Some(r) = rings.last_mut()
                 && r.last().is_none_or(|q| (*q - p).hypot() > 1e-9)
             {
@@ -513,7 +513,7 @@ pub fn transparent(request: Request) -> Result<Raster, String> {
     Ok(Raster { width: request.width, height: request.height, pixels: vec![0; request.width as usize * request.height as usize * 4] })
 }
 
-/// Draw prepared colored quads into a standalone ROI using the same CPU algorithm as VectorCraft.
+/// Draw prepared colored quads into a standalone ROI using the shared CPU raster algorithm.
 /// The halo retains neighbouring edge colors when the caller requests independent tiles/rows.
 pub fn rasterize_quads(outline: &BezPath, quads: &[MeshQuad], request: Request, opacity: f32, strip_pixels: bool, even_odd: bool) -> Result<Raster, String> {
     request.validate()?;
@@ -570,16 +570,16 @@ pub fn rasterize_fill_parallel(outline: &BezPath, request: Request, even_odd: bo
     let width = request.width as usize;
     let workers = crate::raster_parallel::workers(width * request.height as usize, request.threads);
     // Preserve the caller's document-scoped color management on Rayon workers.
-    let cms = vectorcraft_color::cms::active();
+    let cms = craft_nurbs_color::cms::active();
     crate::raster_parallel::for_each_band(&mut raster.pixels, width * 4, workers, |row, pixels| {
-        vectorcraft_color::cms::with_active(Arc::clone(&cms), || shade_fill_band(request, row, pixels, &sample));
+        craft_nurbs_color::cms::with_active(Arc::clone(&cms), || shade_fill_band(request, row, pixels, &sample));
     });
     Ok(raster)
 }
 
 /// Prepared solid or gradient sampler. Patterns require a host resource resolver instead.
-pub fn paint_sampler(paint: &vectorcraft_color::Paint, bounds: vectorcraft_geom::Rect) -> Result<impl Fn(Point) -> [f32; 4] + Sync + '_, String> {
-    use vectorcraft_color::{Paint, GradientKind};
+pub fn paint_sampler(paint: &craft_nurbs_color::Paint, bounds: craft_nurbs_geom::Rect) -> Result<impl Fn(Point) -> [f32; 4] + Sync + '_, String> {
+    use craft_nurbs_color::{Paint, GradientKind};
     if matches!(paint, Paint::Pattern { .. }) { return Err("pattern paint requires a host sampler".into()); }
     let freeform = match paint {
         Paint::Gradient(g) if g.gradient.kind == GradientKind::Freeform => Some(g.freeform_on(bounds).model_field(1.0)),

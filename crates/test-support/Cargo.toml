@@ -10,6 +10,6 @@ publish = false
 workspace = true
 
 [dependencies]
-vectorcraft-geom.workspace = true
+craft-nurbs-geom.workspace = true
 kurbo.workspace = true
 proptest.workspace = true

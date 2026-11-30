@@ -11,9 +11,9 @@ workspace = true
 
 [dependencies]
 craft-nurbs-math.workspace = true
-vectorcraft-geom.workspace = true
-vectorcraft-color.workspace = true
-vectorcraft-pathops.workspace = true
+craft-nurbs-geom.workspace = true
+craft-nurbs-color.workspace = true
+craft-nurbs-pathops.workspace = true
 serde.workspace = true
 image.workspace = true
 vello_cpu.workspace = true

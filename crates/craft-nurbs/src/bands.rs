@@ -53,8 +53,8 @@ fn render_one(request: Request, render: &impl Fn(Request) -> Result<Raster, Stri
 }
 
 fn render_batch(requests: &[Request], render: &(impl Fn(Request) -> Result<Raster, String> + Sync)) -> Vec<Result<RasterBand, String>> {
-    let cms = vectorcraft_color::cms::active();
-    let draw = |&r: &Request| vectorcraft_color::cms::with_active(cms.clone(), || render_one(r, render));
+    let cms = craft_nurbs_color::cms::active();
+    let draw = |&r: &Request| craft_nurbs_color::cms::with_active(cms.clone(), || render_one(r, render));
     #[cfg(not(target_arch = "wasm32"))]
     if requests.len() > 1 {
         use rayon::prelude::*;
@@ -67,7 +67,7 @@ fn render_batch(requests: &[Request], render: &(impl Fn(Request) -> Result<Raste
 fn run_bands(request: Request, options: BandOptions, render: &(impl Fn(Request) -> Result<Raster, String> + Sync), mut emit: impl FnMut(RasterBand) -> Result<(), String>, cancelled: impl Fn() -> bool) -> Result<(), String> {
     let rows = band_height(request, options)?;
     let batch = batch_size(request, rows);
-    let cms = vectorcraft_color::cms::active();
+    let cms = craft_nurbs_color::cms::active();
     let mut offset = 0u32;
     while offset < request.height {
         if cancelled() { return Err("band rendering cancelled".into()); }
@@ -83,7 +83,7 @@ fn run_bands(request: Request, options: BandOptions, render: &(impl Fn(Request) 
         if requests.len() > 1 {
             for r in &mut requests { r.threads = 1; }
         }
-        for result in vectorcraft_color::cms::with_active(cms.clone(), || render_batch(&requests, render)) {
+        for result in craft_nurbs_color::cms::with_active(cms.clone(), || render_batch(&requests, render)) {
             if cancelled() { return Err("band rendering cancelled".into()); }
             emit(result?)?;
         }
@@ -145,9 +145,9 @@ mod background {
         let worker_cancelled = Arc::clone(&cancelled);
         // The detached thread owns all of its inputs; dropping the receiver releases a
         // blocked send. Dropping the handle does not block the GUI or host scheduler.
-        let cms = vectorcraft_color::cms::active();
+        let cms = craft_nurbs_color::cms::active();
         let _worker = std::thread::Builder::new().name("craft-nurbs-bands".into()).spawn(move || {
-            let result = vectorcraft_color::cms::with_active(cms, || run_bands(request, options, &render,
+            let result = craft_nurbs_color::cms::with_active(cms, || run_bands(request, options, &render,
                 |band| sender.send(StreamEvent::Band(band)).map_err(|_| "band receiver disconnected".into()),
                 || worker_cancelled.load(Ordering::Relaxed)));
             if !worker_cancelled.load(Ordering::Relaxed) {

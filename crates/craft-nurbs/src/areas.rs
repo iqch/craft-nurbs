@@ -2,8 +2,8 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use vectorcraft_color::Paint;
-use vectorcraft_geom::{Affine, PathData, Point};
+use craft_nurbs_color::Paint;
+use craft_nurbs_geom::{Affine, PathData, Point};
 
 use crate::{NodeId, model::Appearance};
 
@@ -22,7 +22,7 @@ impl RasterResource for ImageResource {
     fn dimensions(&self) -> (u32, u32) { (self.width, self.height) }
     fn placement(&self) -> Affine { self.xf }
 }
-/// Host appearance adapter. Full VectorCraft styling stays in its document crate.
+/// Host appearance adapter. Full application styling stays in the host document crate.
 pub trait AreaAppearance: Clone {
     fn default_art() -> Self;
     fn transform_gradients(&mut self, xf: Affine);
@@ -61,7 +61,7 @@ pub enum Material<I = ImageResource> {
     },
 }
 fn raster_paint_default() -> Paint {
-    Paint::solid(vectorcraft_color::Color::WHITE)
+    Paint::solid(craft_nurbs_color::Color::WHITE)
 }
 impl<I> Material<I> {
     /// The ordinary fill retained beneath an optional raster.
@@ -95,7 +95,7 @@ pub struct Area {
     #[serde(default = "opaque")]
     pub fill_opacity: f32,
     #[serde(default)]
-    pub fill_blend: vectorcraft_color::BlendMode,
+    pub fill_blend: craft_nurbs_color::BlendMode,
     pub id: NodeId,
     pub seed: Point,
     pub outline: PathData,
@@ -271,8 +271,8 @@ fn opaque() -> f32 {
     1.0
 }
 
-use vectorcraft_geom::{FillRule, Shape};
-use vectorcraft_pathops as po;
+use craft_nurbs_geom::{FillRule, Shape};
+use craft_nurbs_pathops as po;
 
 fn candidates(old: &[Area], region: &po::Region, comparisons: &mut usize) -> Result<Vec<(usize, f64)>, String> {
     let anchored: Vec<_> = old.iter().enumerate().filter(|(_, f)| region.contains(f.seed)).map(|(i, _)| (i, 1.0)).collect();
@@ -360,7 +360,7 @@ pub fn partition<A: AreaAppearance, I: RasterResource>(host: &mut impl AreaHost<
                 (host.allocate_id()?, reference, seed)
             }
         } else {
-            let template = spec.materials.values().next().cloned().unwrap_or(Material::Paint { paint: Paint::solid(vectorcraft_color::Color::WHITE) });
+            let template = spec.materials.values().next().cloned().unwrap_or(Material::Paint { paint: Paint::solid(craft_nurbs_color::Color::WHITE) });
             let key = spec.add_material(template)?;
             (host.allocate_id()?, MaterialRef { owner, key }, seed)
         };
