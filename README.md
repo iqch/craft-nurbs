@@ -1,6 +1,6 @@
 # Craft NURBS
 
-**CN.006 — host-independent package boundary (candidate)**
+**CN.007 — native curve JSON interchange (candidate)**
 
 Craft NURBS is a GUI-independent Rust workspace for editable rational B-spline geometry, native vector objects, colored strokes, distance-based regions, partitioned areas, SDF Meta compositions and CPU rasterization. It is intended to be shared by VectorCraft, AniCraft and ComposeCraft. A host may embed the native objects in its own document or graph without depending on another application's executable or document engine.
 
@@ -23,16 +23,16 @@ CN.006 renames the three extracted support packages to neutral identities. All s
 
 Requires Rust 1.95 or later, Cargo, and access to crates.io and the pinned storytold/craft-libs and egui Git sources for the initial dependency download. No adjacent VectorCraft checkout, Python, Qt, FFmpeg or GUI runtime is required by the workspace manifests.
 
-For CN.006, the maintainer-authorized Windows build workflow validates before Git publication. From the repository root:
+For CN.007, the maintainer-authorized Windows build workflow validates before Git publication. From the repository root:
 
 ```powershell
 .\scripts\build\check.cmd
 .\scripts\build\build.cmd
 ```
 
-Both entry points quarantine only known, unchanged CN.005-only files to a printed TEMP backup path and reject unexpected content. They verify that the lockfile has no product package identities. `check.cmd` runs workspace tests and doctests; `build.cmd` runs them and the optimized release build. All Cargo commands use `--locked`; the supplied lock is a deterministic migration of the CN.004 snapshot, not a new dependency resolution. If Cargo rejects it, inspect the mismatch before changing dependency pins. `check.cmd` never changes Git. After all checks and release build pass without diagnostics, `build.cmd` stages only the reviewed revision paths, creates a revision-labelled commit when needed, and pushes the current branch to the verified `origin` (iqch/craft-nurbs), without force or tags. Unrelated staged files or tracked edits outside the delta (except unstaged local `.gitignore`) block publication. Untracked local files are not added. A failed push retains the local commit and returns failure; retry after resolving the remote issue. Do not clean target. For validation without Git publication, run `powershell -NoProfile -File scripts/build/cargo-output.ps1 validate` from the root.
+CN.006 already handled quarantine of the withdrawn CN.005 candidate. The CN.007 entry points no longer run that one-time migration. They verify that the lockfile has no product package identities. `check.cmd` runs workspace tests and doctests; `build.cmd` runs them and the optimized release build. All Cargo commands use `--locked`; CN.007 retains the CN.006 lockfile and moves the already resolved serde_json from dev to runtime use. If Cargo rejects it, inspect the mismatch before changing dependency pins. `check.cmd` never changes Git. After all checks and release build pass without diagnostics, `build.cmd` stages only the reviewed revision paths, creates a revision-labelled commit when needed, and pushes the current branch to the verified `origin` (iqch/craft-nurbs), without force or tags. Unrelated staged files or tracked edits outside the delta (except unstaged local `.gitignore`) block publication. Untracked local files are not added. A failed push retains the local commit and returns failure; retry after resolving the remote issue. Do not clean target. For validation without Git publication, run `powershell -NoProfile -File scripts/build/cargo-output.ps1 validate` from the root.
 
-Equivalent Cargo commands (after the CN.005 cleanup, if applicable):
+Equivalent Cargo commands:
 
 ```sh
 cargo test --locked --workspace --all-targets
@@ -40,7 +40,7 @@ cargo test --locked --workspace --doc
 cargo build --locked --workspace --release
 ```
 
-Stop on errors or warnings. The automatic commit message is: `CN.006: Restore host-independent Craft NURBS package boundary`.
+Stop on errors or warnings. The automatic commit message is: `CN.007: Add native curve JSON interchange with debris bindings`.
 
 ## Use from another application
 
@@ -52,6 +52,10 @@ craft-nurbs = { path = "../craft-nurbs/crates/craft-nurbs" }
 ```
 
 The relative path is relative to the manifest containing the dependency; adjust it for nested host crates. In a host workspace, prefer a root `[workspace.dependencies]` entry and `craft-nurbs.workspace = true` in the consuming crate. For regular builds, use a Git dependency pinned to a verified commit or release tag (see [compatibility contract](docs/contracts/compatibility.md)). The validated baseline is v0.2.0; CN.003, CN.004 and CN.006 have no confirmed release tag.
+
+## Native curve JSON files
+
+Use `CurveFile::new(curve)`, `save_json` and `load_json` for an editable native curve bundle, including all pasted subtrees. Supply file-local source records and live debris bindings to transfer native debris phases, references and anchors without depending on a host document. For in-memory exchange use `to_json` / `from_json`. See [curve JSON contract](docs/contracts/curve-json.md) for exact fields, limits and host responsibilities. Arbitrary host artwork and external resource resolution are not part of this format.
 
 ## Output-pixel sampling
 

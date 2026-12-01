@@ -40,3 +40,7 @@ Use `SamplingOptions::default()` (2 px maximum length, 0.25 px deviation) as an 
 The band height is a scheduling/memory granularity, independent of `SamplingOptions`. A fixed band partition is recommended for reproducible comparisons; serial versus parallel band jobs retain the same overlap order. Validate seams on the actual host content and measure before tuning. Use `try_recv` from the GUI event loop and discard superseded streams by dropping the handle. See the [rasterization contract](contracts/rasterization.md).
 
 CN.006 supersedes the CN.005 candidate. The previous whole-package replacement procedure is historical, not a prescription for future integrations.
+
+## CN.007 native curve interchange
+
+Export the native curve and recursively collect all supported debris phase source records, including dependencies between debris bindings. Assign file-local IDs and preserve coordinate frames, source ordering and profiles; import through `CurveFile::load_json` and remap into the host document. The format does not inspect a host document or render debris automatically. Reject unsupported host-only source artwork rather than silently dropping it. See [native curve JSON](contracts/curve-json.md).

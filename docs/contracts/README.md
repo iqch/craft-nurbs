@@ -1,11 +1,12 @@
 # Contract index
 
-Development: CN.006, restoring CN.004 algorithms and isolating package identities from applications. Rust package version 0.23.0; ObjectSet storage schema 1. CN.002/v0.2.0 remains the validated baseline; CN.006 is unvalidated.
+Development: CN.007, standalone curve JSON interchange on the CN.006 independent package boundary. Rust package version 0.23.0; ObjectSet storage schema 1; separate curve file version 1. CN.007 validation pending.
 
 | Contract | Source of implementation |
 | --- | --- |
 | [Geometry](geometry.md) | `crates/craft-nurbs-math/src/nurbs.rs`, `nurbs/` |
 | [Object model and storage](object-model.md) | `crates/craft-nurbs/src/model.rs` |
+| [Native curve JSON](curve-json.md) | `crates/craft-nurbs/src/curve_file.rs` |
 | [Colored NURBS](colored-nurbs.md) | `crates/craft-nurbs/src/colored.rs`, `colored/` |
 | [Regions](region.md) | `crates/craft-nurbs/src/region.rs`, `prepare.rs` |
 | [Areas](areas.md) | `crates/craft-nurbs/src/areas.rs`, `prepare.rs` |

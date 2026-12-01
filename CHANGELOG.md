@@ -1,5 +1,12 @@
 # Changelog
 
+## CN.007 — native curve JSON interchange candidate (2026-12-01)
+
+- Add versioned `CurveFile` with native curve records, recursive pasted subtrees and file-local debris bindings, including phase sources, binding reference contours, anchor coordinates and blend/mapping settings.
+- Add string, stream and file JSON APIs, validation, bounded I/O and round-trip checks. Native geometry and ObjectSet storage schema 1 are unchanged; external host artwork/resource resolution is not included.
+- Promote the existing locked serde_json dependency to runtime use; no new dependency version or product package. Keep package version 0.23.0. Add regressions for native state, I/O and malformed data.
+- Advance the revision allowlist and commit message, preserve validation-before-commit/push, and stop rerunning the one-time CN.005 quarantine. Standalone build and host integration pending.
+
 ## CN.006 — independent package boundary candidate (2026-11-30)
 
 - Withdraw the unvalidated CN.005 0.25.1 import and restore the supplied CN.004 snapshot. Restore its dependency pins and old `bounds()` semantics.

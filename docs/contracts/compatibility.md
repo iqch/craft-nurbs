@@ -1,6 +1,6 @@
 # Compatibility and versioning contract
 
-There are three separate version axes: development revision CN.006, Cargo package version 0.23.0 and `ObjectSet` schema 1. Git commit IDs identify exact source and documentation. CN.006 is not a release tag or compatibility guarantee. Do not infer package version from ZIP revision.
+Development revision CN.007, Cargo package version 0.23.0, `ObjectSet` schema 1 and the new independent curve file format version 1 are separate version axes. Git commit IDs identify exact source and documentation. CN.007 is not a release tag or compatibility guarantee. Do not infer package version from ZIP revision.
 
 For ordinary host builds, pin a verified repository commit. Example template (replace the placeholder with a real full commit SHA):
 
@@ -16,3 +16,5 @@ When starting work on a host, inspect its dependency manifest and lockfile; read
 Policy for future changes: document every public API/behavior change, add relevant tests, preserve old wire semantics or provide an explicit migration. Schema 1 currently rejects unknown envelope versions. Do not change the schema silently. A semantically incompatible API may need a new package version; incompatible storage may need a new schema and migration. Tag releases only after standalone tests and the intended host compatibility checks pass. CN.001 is pinned by tag v0.1.0. CN.002 was validated and published as v0.2.0. CN.003 and CN.004 add APIs and CN.004 changes the execution policy for immutable native samplers; legacy stateful callbacks remain serial. Both revisions retain the existing storage contract; package version, wire schema and dependency graph are unchanged. Publish a new Git tag only after validation and maintainer approval. The upstream API changes are documented in [the migration notes](../upstream-0.24.1.md).
 
 CN.006 changes the identities of the three extracted packages. It is not a drop-in replacement for the product package names. Keep application-local geometry and paint types at the host boundary and convert explicitly where required. A host may share the neutral types directly if their semantics match. See [host boundary](host-boundary.md). The CN.005 upstream import was withdrawn.
+
+CN.007 adds `CurveFile` with its own format marker/version, without migrating existing native model data. See [native curve JSON](curve-json.md). `serde_json` is now a runtime dependency at the already locked version.
