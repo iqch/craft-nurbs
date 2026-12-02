@@ -1,3 +1,8 @@
+## CN.008 — 2026-12-02
+
+- Added `length_opacity` (normalized arc-length profile) to native Colored NURBS independently of the existing transverse `opacity` profile. Existing serialized curves default to constant opacity 1 along length. RGB is unchanged by opacity modulation.
+- Increased adaptive sampling support for length-profile key positions.
+
 # Changelog
 
 ## CN.007 — native curve JSON interchange candidate (2026-12-01)

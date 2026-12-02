@@ -9,6 +9,7 @@ struct Rib {
     right: Point,
     color: [f64; 4],
     scale: f64,
+    distance: f64,
 }
 fn unit(v: Vec2) -> Vec2 {
     let l = v.hypot();
@@ -36,9 +37,13 @@ pub(super) fn build(
     periodic: bool,
     stroke: &StrokeStyle,
     opacity: &Profile,
+    length_opacity: &Profile,
 ) -> Result<Strip, String> {
     let n = samples.len();
     let mut ribs = Vec::new();
+    let mut distances = vec![0.0; n];
+    for i in 1..n { distances[i] = distances[i-1] + points[i-1].distance(points[i]); }
+    let length = distances.last().copied().unwrap_or(0.0).max(1e-12);
     for (i, &(center, half, color)) in samples.iter().enumerate() {
         if ribs.len() > 65536 {
             return Err("colored NURBS strip exceeds rib budget".into());
@@ -54,7 +59,8 @@ pub(super) fn build(
         let outgoing = unit(if i + 1 == n && !periodic { p - prev } else { next - p });
         let (a, b) = (Vec2::new(incoming.y, -incoming.x), Vec2::new(outgoing.y, -outgoing.x));
         let radius = half.hypot();
-        let simple = |v: Vec2| Rib { left: center + v, right: center - v, color, scale: 1.0 };
+        let distance = (distances[i] / length).clamp(0.0, 1.0);
+        let simple = |v: Vec2| Rib { left: center + v, right: center - v, color, scale: 1.0, distance };
         if !periodic && (i == 0 || i + 1 == n) {
             let t = if i == 0 { outgoing } else { incoming };
             let normal = if i == 0 { b } else { a };
@@ -62,7 +68,7 @@ pub(super) fn build(
             let endpoint = |theta: f64| {
                 let width = radius * theta.cos();
                 let c = center + outward * (radius * theta.sin());
-                Rib { left: c + normal * width, right: c - normal * width, color, scale: theta.cos() }
+                Rib { left: c + normal * width, right: c - normal * width, color, scale: theta.cos(), distance }
             };
             if i == 0 && stroke.cap == LineCap::Round {
                 for k in (1..=24).rev() {
@@ -70,7 +76,7 @@ pub(super) fn build(
                 }
             }
             let c = if stroke.cap == LineCap::Square { center + outward * radius } else { center };
-            ribs.push(Rib { left: c + normal * radius, right: c - normal * radius, color, scale: 1.0 });
+            ribs.push(Rib { left: c + normal * radius, right: c - normal * radius, color, scale: 1.0, distance });
             if i + 1 == n && stroke.cap == LineCap::Round {
                 for k in 1..=24 {
                     ribs.push(endpoint(k as f64 / 24.0 * std::f64::consts::FRAC_PI_2));
@@ -107,9 +113,9 @@ pub(super) fn build(
                 Vec2::new(a.x * theta.cos() - a.y * theta.sin(), a.x * theta.sin() + a.y * theta.cos())
             };
             ribs.push(if left_outer {
-                Rib { left: center + v * radius, right: inner, color, scale: 1.0 }
+                Rib { left: center + v * radius, right: inner, color, scale: 1.0, distance }
             } else {
-                Rib { left: inner, right: center - v * radius, color, scale: 1.0 }
+                Rib { left: inner, right: center - v * radius, color, scale: 1.0, distance }
             });
         }
     }
@@ -128,7 +134,7 @@ pub(super) fn build(
         let at = |r: &Rib, x: f64| r.left + (r.right - r.left) * x;
         let shade = |r: &Rib, x: f64| {
             let c = r.color;
-            (Color::rgb(c[0] as f32, c[1] as f32, c[2] as f32), (c[3] * opacity.at(0.5 + (x - 0.5) * r.scale)) as f32)
+            (Color::rgb(c[0] as f32, c[1] as f32, c[2] as f32), (c[3] * opacity.at(0.5 + (x - 0.5) * r.scale) * length_opacity.at(r.distance)) as f32)
         };
         for row in rows.windows(2) {
             let (x, y) = (row[0], row[1]);

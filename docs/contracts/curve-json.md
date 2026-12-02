@@ -18,6 +18,8 @@ fn exchange(curve: Curve) -> Result<CurveFile, CurveFileError> {
 
 ## Stored data
 
+CN.008 adds an optional `colored.length_opacity` profile to a curve's existing colored-stroke data. It modulates alpha along normalized stroke arc length independently from the existing cross-width `colored.opacity`. Old CurveFile JSON lacking the field remains readable (constant `1.0`), while RGB values are unchanged. The `craft-nurbs-curve` marker and version `1` do not change.
+
 The envelope consists of `format`, `version`, `root`, `curves`, `debris`. Each native curve record contains `id`, `name`, and the existing `model::Curve`: native path, affine, fill/stroke appearance, optional colored stroke profiles, opacity and visibility. A path is stored using the existing validated Serde representation: rational degree, knots, CV coordinates, positive weights, vertex RGBA, periodicity, joined clamped pieces, control order and parameter seam. Corner indices are reconstructed from the pieces/order. The legacy single-piece representation may still occur inside a record. No Bezier conversion or resampling takes place.
 
 Pasted contours are already part of `NurbsPath` and are persisted recursively, including disabled children, closed children, source controls, names, modes, tangent/normal anchors and scales. Their native subtrees are not flattened or duplicated into separate records. The existing paste limits (maximum depth 8, 128 children per path, 16,384 controls per tree) still apply.

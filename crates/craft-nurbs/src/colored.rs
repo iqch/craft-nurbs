@@ -81,6 +81,8 @@ pub struct ColorStroke {
     pub offset: Profile,
     pub offset_amount: f64,
     pub opacity: Profile,
+    /// Independent [0,1] alpha multiplier over normalized placed centerline length.
+    pub length_opacity: Profile,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -93,6 +95,7 @@ struct StrokeWire {
     offset: Profile,
     offset_amount: f64,
     opacity: Profile,
+    length_opacity: Profile,
 }
 impl Default for StrokeWire {
     fn default() -> Self {
@@ -105,6 +108,7 @@ impl Default for StrokeWire {
             offset: Profile::constant(0.0),
             offset_amount: 0.0,
             opacity: Profile::constant(1.0),
+            length_opacity: Profile::constant(1.0),
         }
     }
 }
@@ -124,6 +128,7 @@ impl StrokeWire {
             offset: self.offset,
             offset_amount: self.offset_amount,
             opacity: self.opacity,
+            length_opacity: self.length_opacity,
         }
     }
 }
@@ -133,10 +138,11 @@ impl TryFrom<StrokeWire> for ColorStroke {
         if !w.width.valid(0.0, 2.0)
             || !w.offset.valid(-1.0, 1.0)
             || !w.opacity.valid(0.0, 1.0)
+            || !w.length_opacity.valid(0.0, 1.0)
             || !w.offset_amount.is_finite()
             || w.offset_amount.abs() > 1e6
         {
-            return Err("invalid colored NURBS profiles: ordered x in [0,1], width [0,2], offset [-1,1], opacity [0,1], at most 128 points".into());
+            return Err("invalid colored NURBS profiles: ordered x in [0,1], width [0,2], offset [-1,1], transverse and length opacity [0,1], at most 128 points".into());
         }
         Ok(w.into_unchecked())
     }
@@ -152,6 +158,7 @@ impl From<ColorStroke> for StrokeWire {
             offset: s.offset,
             offset_amount: s.offset_amount,
             opacity: s.opacity,
+            length_opacity: s.length_opacity,
         }
     }
 }
@@ -257,7 +264,7 @@ impl ColorStroke {
             lengths.push(lengths.last().copied().unwrap_or(0.0) + (xf * pair[0].point).distance(xf * pair[1].point));
         }
         let total = lengths.last().copied().unwrap_or(0.0);
-        let mut keys = Vec::new();
+        let mut keys: Vec<f64> = self.length_opacity.points.iter().map(|p| p[0]).collect();
         for (domain, profile) in [(self.width_domain, &self.width), (self.offset_domain, &self.offset)] {
             if domain == Domain::Length { keys.extend(profile.points.iter().map(|p| p[0])); }
         }
@@ -321,7 +328,7 @@ impl ColorStroke {
             let color = self.paint_at(&stroke.paint, values.get(i).map(|v| v.1).unwrap_or([1.0; 4]), coord(self.gradient_domain, u, l));
             ribs.push((center, normal * half, color));
         }
-        strip::build(&ribs, &points, curve.is_periodic(), stroke, &self.opacity)
+        strip::build(&ribs, &points, curve.is_periodic(), stroke, &self.opacity, &self.length_opacity)
     }
 }
 #[cfg(test)]
@@ -353,9 +360,28 @@ mod tests {
         assert_eq!(strip.quads.last().unwrap().corners[2].1, 1.0);
         let wire = serde_json::to_value(&s).unwrap();
         assert_eq!(s, serde_json::from_value::<ColorStroke>(wire.clone()).unwrap());
-        let mut invalid = wire;
+        let mut old_wire = wire.clone();
+        old_wire.as_object_mut().unwrap().remove("length_opacity");
+        assert_eq!(serde_json::from_value::<ColorStroke>(old_wire).unwrap().length_opacity, Profile::constant(1.0));
+        let mut invalid = wire.clone();
         invalid["width"]["points"][0][1] = serde_json::json!(3);
         assert!(serde_json::from_value::<ColorStroke>(invalid).is_err());
+        let mut invalid_length = wire;
+        invalid_length["length_opacity"]["points"][0][1] = serde_json::json!(1.5);
+        assert!(serde_json::from_value::<ColorStroke>(invalid_length).is_err());
+    }
+    #[test]
+    fn colored_length_opacity_multiplies_transverse_profile_without_changing_rgb() {
+        let curve = NurbsPath::from_controls(vec![ControlPoint::new(Point::new(0.0, 0.0), 1.0), ControlPoint::new(Point::new(100.0, 0.0), 1.0)]).unwrap();
+        let mut style = ColorStroke::default();
+        style.length_opacity = Profile { points: vec![[0.0, 0.0], [1.0, 1.0]] };
+        let strip = style.strip(&curve, Affine::IDENTITY, &StrokeStyle::new(Paint::solid(Color::rgb(0.25, 0.5, 0.75)), 8.0), 64).unwrap();
+        let begin = strip.quads.first().unwrap().corners[0].1;
+        let end = strip.quads.last().unwrap().corners[2].1;
+        assert_eq!(begin, 0.0);
+        assert!(end > 0.99);
+        assert_eq!(strip.quads.first().unwrap().corners[0].0, strip.quads.last().unwrap().corners[2].0);
+        assert_ne!(strip.quads.first().unwrap().corners[0].0, Color::BLACK);
     }
     #[test]
     fn nurbs_standard_caps_joins_and_miter_limit() {

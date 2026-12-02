@@ -1,23 +1,15 @@
 param([ValidateSet('build','test','validate','publish')][string]$Mode = 'build')
 $ErrorActionPreference = 'Continue'
 $env:CARGO_TERM_COLOR = 'never'
-$revision = 'CN.007'
-$commitMessage = 'CN.007: Add native curve JSON interchange with debris bindings'
-# Reviewed CN.007 delta paths.
+$revision = 'CN.008'
+$commitMessage = 'CN.008: Native colored stroke length opacity profile'
+# Reviewed CN.008 delta paths only; unrelated staged files are rejected.
 $revisionFiles = @(
-    'AGENTS.md'
     'CHANGELOG.md'
-    'README.md'
-    'crates/craft-nurbs/Cargo.toml'
-    'crates/craft-nurbs/src/lib.rs'
-    'crates/craft-nurbs/src/curve_file.rs'
-    'crates/craft-nurbs/tests/curve_file.rs'
-    'docs/contracts/README.md'
-    'docs/contracts/compatibility.md'
+    'crates/craft-nurbs/src/colored.rs'
+    'crates/craft-nurbs/src/colored/strip.rs'
+    'docs/contracts/colored-nurbs.md'
     'docs/contracts/curve-json.md'
-    'docs/contracts/geometry.md'
-    'docs/contracts/object-model.md'
-    'docs/integration.md'
     'scripts/build/cargo-output.ps1'
 )
 $started = Get-Date
