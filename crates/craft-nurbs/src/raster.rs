@@ -106,11 +106,12 @@ fn quad_region(ctx: &mut RenderContext, view: Affine, outline: &BezPath, quads: 
         for q in &prepared {
             let mut draw = |i: usize, c| {
                 let i = i - offset;
-                if strip_pixels {
-                    px[i] = source_over(c, px[i]);
-                } else {
-                    px[i] = c;
-                }
+                // Every shaded quad is part of one source image, not another
+                // translucent paint layer. Applying source-over here duplicates
+                // alpha at the shared mesh edges and inside folded ribbons.
+                // Preserve source order by keeping the last covered colour;
+                // the host composites the completed ribbon only once.
+                px[i] = c;
                 filled[i] = true;
             };
             if strip_pixels {

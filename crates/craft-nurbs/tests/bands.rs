@@ -67,6 +67,24 @@ fn colored_quads_keep_overlap_order_at_different_thread_counts() {
 }
 
 #[test]
+fn overlapping_colored_ribbon_mesh_pieces_apply_alpha_once() {
+    let outline = Rect::new(0.0, 0.0, 128.0, 128.0).to_path(0.01);
+    let quad = |color, left, right| MeshQuad {
+        pts: [Point::new(left, 0.0), Point::new(right, 0.0), Point::new(right, 128.0), Point::new(left, 128.0)],
+        color, opacity: 0.5, corners: [(color, 0.5); 4],
+    };
+    let red = quad(Color::rgb(1.0, 0.0, 0.0), 0.0, 95.0);
+    let blue = quad(Color::rgb(0.0, 0.0, 1.0), 40.0, 128.0);
+    let request = Request { x: 0, y: 0, width: 128, height: 128, ..request(1) };
+    let solo = raster::rasterize_quads(&outline, &[blue], request, 1.0, true, false).expect("solo");
+    let combined = raster::rasterize_quads(&outline, &[red, blue], request, 1.0, true, false).expect("combined");
+    let pixel = (64 * 128 + 64) * 4;
+    let a = solo.pixels[pixel + 3] as i32;
+    let b = combined.pixels[pixel + 3] as i32;
+    assert!((a - b).abs() <= 2, "internal quad overlap should not multiply one stroke alpha: {a} vs {b}");
+}
+
+#[test]
 fn large_roi_is_delivered_without_full_allocation() {
     let r = Request { width: 1024, height: 5000, ..request(4) };
     assert!(r.validate().is_err());

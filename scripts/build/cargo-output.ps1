@@ -1,15 +1,13 @@
 param([ValidateSet('build','test','validate','publish')][string]$Mode = 'build')
 $ErrorActionPreference = 'Continue'
 $env:CARGO_TERM_COLOR = 'never'
-$revision = 'CN.008'
-$commitMessage = 'CN.008: Native colored stroke length opacity profile'
-# Reviewed CN.008 delta paths only; unrelated staged files are rejected.
+$revision = 'CN.009'
+$commitMessage = 'CN.009: Avoid repeated alpha blending within colored stroke bands'
+# Reviewed CN.009 delta paths only; unrelated staged files are rejected.
 $revisionFiles = @(
     'CHANGELOG.md'
-    'crates/craft-nurbs/src/colored.rs'
-    'crates/craft-nurbs/src/colored/strip.rs'
-    'docs/contracts/colored-nurbs.md'
-    'docs/contracts/curve-json.md'
+    'crates/craft-nurbs/src/raster.rs'
+    'crates/craft-nurbs/tests/bands.rs'
     'scripts/build/cargo-output.ps1'
 )
 $started = Get-Date

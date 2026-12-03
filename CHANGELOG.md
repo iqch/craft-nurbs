@@ -1,3 +1,9 @@
+## CN.009 — colored stroke compositing correction candidate (2026-12-03)
+
+- Change colored-quad rasterization to avoid repeated alpha accumulation within one stroke ribbon while retaining authored ordering between strokes.
+- Add raster regression coverage in `crates/craft-nurbs/tests/bands.rs`.
+- Update the strict Windows publish allowlist and revision label; tests, optimized build, and automatic publication remain gated on successful warning-free validation. This is a candidate until run on the maintainer's machine.
+
 ## CN.008 — 2026-12-02
 
 - Added `length_opacity` (normalized arc-length profile) to native Colored NURBS independently of the existing transverse `opacity` profile. Existing serialized curves default to constant opacity 1 along length. RGB is unchanged by opacity modulation.
