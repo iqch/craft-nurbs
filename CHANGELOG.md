@@ -1,3 +1,9 @@
+## CN.010 — base-only Debris guide correction (2026-12-05)
+
+- Use base NURBS evaluation for every DebrisFrames operation; pasted geometry no longer affects length, projection, tangent/normal frames or materialization.
+- Add regressions for all paste modes, changed/disabled/removed pastes, nested and closed children, base edits and periodic seams. Keep rendering, source data and JSON schema unchanged.
+- Existing anchors authored against the former composed guide may need host-side rebinding. Validation and publication remain gated on the existing build workflow.
+
 ## CN.009 — colored stroke compositing correction candidate (2026-12-03)
 
 - Change colored-quad rasterization to avoid repeated alpha accumulation within one stroke ribbon while retaining authored ordering between strokes.

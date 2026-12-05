@@ -1,13 +1,14 @@
 param([ValidateSet('build','test','validate','publish')][string]$Mode = 'build')
 $ErrorActionPreference = 'Continue'
 $env:CARGO_TERM_COLOR = 'never'
-$revision = 'CN.009'
-$commitMessage = 'CN.009: Avoid repeated alpha blending within colored stroke bands'
-# Reviewed CN.009 delta paths only; unrelated staged files are rejected.
+$revision = 'CN.010'
+$commitMessage = 'CN.010: Keep Debris guide on the authored base NURBS'
+# Reviewed CN.010 delta paths only; unrelated staged files are rejected.
 $revisionFiles = @(
     'CHANGELOG.md'
-    'crates/craft-nurbs/src/raster.rs'
-    'crates/craft-nurbs/tests/bands.rs'
+    'crates/craft-nurbs-math/src/nurbs/debris.rs'
+    'docs/contracts/geometry.md'
+    'docs/contracts/curve-json.md'
     'scripts/build/cargo-output.ps1'
 )
 $started = Get-Date

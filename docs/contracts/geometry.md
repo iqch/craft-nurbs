@@ -26,3 +26,9 @@ The sampler decomposes nonempty B-spline knot spans in homogeneous coordinates a
 The sample limit is 32,769 points, span limit 32,768, and prefix search is bounded. Invalid input or a requested precision that cannot be represented within these bounds returns an error instead of silently increasing the requested length cap. Arc length itself is not analytically integrated. Floating point accuracy and performance require host testing, especially for extreme weights, large transforms and very long curves.
 
 CN.007 provides a separate [JSON file API](curve-json.md) for complete native curve bundles. Existing path Serde representations and recursive pasted-source validation are unchanged.
+
+## Debris guide (CN.010)
+
+`nurbs::debris::DebrisFrames` always uses the authored base `NurbsPath::evaluate` and base knots, including the public parameter seam. Pasted NURBS (open, closed, enabled, disabled or nested) never influence frame positions, tangent/normal directions, projection, guide length or parameter/length conversion. Adding, moving, scaling or disabling a paste must not move attached debris. Base edits still deform debris. The visible composed outline and colored/raster sampling retain their existing pasted-curve behavior.
+
+Existing `DebrisAnchor` values and the JSON format are unchanged. Bindings generated with the old composed-guide semantics may need to be rebuilt by the host from the authored source and binding-time base reference; this library does not silently migrate saved anchors or invalidate host caches.
