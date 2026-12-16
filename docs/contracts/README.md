@@ -1,6 +1,6 @@
 # Contract index
 
-Development: CN.007, standalone curve JSON interchange on the CN.006 independent package boundary. Rust package version 0.23.0; ObjectSet storage schema 1; separate curve file version 1. CN.007 validation pending.
+Development: CN.014 evaluation and raster optimizations, CN.011 geometry on the CN.006 independent package boundary. Includes CN.007 CurveFile, CN.008 longitudinal opacity, CN.009 ribbon alpha correction, CN.010 base-only Debris and CN.011 stable Corner parameterization. Rust package version 0.23.0; ObjectSet schema 1; separate CurveFile version 1. Standalone and host acceptance pending.
 
 | Contract | Source of implementation |
 | --- | --- |

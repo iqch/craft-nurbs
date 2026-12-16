@@ -45,15 +45,31 @@ impl PreparedCurve {
     }
     pub fn rasterize(&self, request: Request) -> Result<Raster, String> {
         if !self.visible { return raster::transparent(request); }
-        let mut target = raster::rasterize_fill_parallel(&self.outline, request, false, raster::paint_sampler(&self.fill, self.outline.bounding_box())?)?;
-        if let Some(stroke) = &self.stroke {
+        let fill = if self.fill.is_none() {
+            None
+        } else {
+            let sampler = raster::paint_sampler(&self.fill, self.outline.bounding_box())?;
+            Some(raster::rasterize_fill_parallel(&self.outline, request, false, sampler)?)
+        };
+        let mut target = if let Some(stroke) = &self.stroke {
             let layer = match stroke {
                 PreparedStroke::Plain { outline, paint } => raster::rasterize_fill_parallel(outline, request, false, raster::paint_sampler(paint, outline.bounding_box())?)?,
                 PreparedStroke::Colored(strip) => raster::rasterize_quads(&strip.outline, &strip.quads, request, 1.0, true, false)?,
             };
-            raster::over(&mut target, &layer)?;
+            if let Some(mut base) = fill {
+                raster::over(&mut base, &layer)?;
+                base
+            } else {
+                layer
+            }
+        } else if let Some(base) = fill {
+            base
+        } else {
+            return raster::transparent(request);
+        };
+        if self.opacity != 1.0 {
+            for v in &mut target.pixels { *v = (f32::from(*v) * self.opacity).round() as u8; }
         }
-        for v in &mut target.pixels { *v = (f32::from(*v) * self.opacity).round() as u8; }
         Ok(target)
     }
 }

@@ -1,6 +1,8 @@
 //! Pasted contours, ported from the user's Matisse NURBS model. A child replaces
 //! an interval of the base and its controls follow base tangent/normal frames.
-use super::{BezPath, ControlPoint, Deserialize, NurbsError, NurbsPath, PathEl, Point, Serialize};
+#[cfg(test)]
+use super::ControlPoint;
+use super::{BezPath, Deserialize, NurbsError, NurbsPath, PathEl, Point, Serialize};
 use kurbo::{Affine, Vec2};
 
 const EPS: f64 = 1e-9;
@@ -183,15 +185,16 @@ impl<'a> Frames<'a> {
         let mut pieces = pasted.curve.pieces.clone();
         let mut offset = 0;
         for piece in &mut pieces {
-            for local in 0..piece.controls().len() {
+            for (local, control) in piece.controls.iter_mut().enumerate() {
                 let index =
                     if pasted.curve.periodic { (offset + local + pasted.curve.control_start) % pasted.curve.controls.len() } else { offset + local };
                 let anchor = pasted.anchors.get(index).ok_or(NurbsError::Paste)?;
                 let u = self.parameter(anchor.coordinate, pasted.mode)?;
                 let (p, t, n) = self.frame(u)?;
-                let original = piece.controls().get(local).ok_or(NurbsError::Index)?;
-                *piece =
-                    piece.set_control(local, ControlPoint { position: p + (t * anchor.tangent + n * anchor.normal) * pasted.scale, ..*original })?;
+                control.position = p + (t * anchor.tangent + n * anchor.normal) * pasted.scale;
+                if !control.valid() {
+                    return Err(NurbsError::Control);
+                }
             }
             offset += piece.controls().len() - 1;
         }
@@ -483,9 +486,11 @@ impl NurbsPath {
         }
         let mut pieces = self.pieces.clone();
         for piece in &mut pieces {
-            for i in 0..piece.controls().len() {
-                let c = *piece.controls().get(i).ok_or(NurbsError::Index)?;
-                *piece = piece.set_control(i, ControlPoint { position: xf * c.position, ..c })?;
+            for control in &mut piece.controls {
+                control.position = xf * control.position;
+                if !control.valid() {
+                    return Err(NurbsError::Control);
+                }
             }
         }
         let result = self.rebuild_pieces(pieces)?;
@@ -536,7 +541,14 @@ impl NurbsPath {
         if parameters.len() > 32769 {
             return Err(NurbsError::Size);
         }
-        let mut out = parameters.iter().map(|&u| Ok((self.evaluate(u)?, self.evaluate_color(u, hsv)?))).collect::<Result<Vec<_>, NurbsError>>()?;
+        let mut out = Vec::with_capacity(parameters.len());
+        for &u in parameters {
+            let (i, t) = self.parameter(u)?;
+            let piece = self.pieces.get(i).ok_or(NurbsError::Index)?;
+            let sample = piece.evaluate_control(t)?;
+            let color = if hsv { piece.evaluate_color(t, true)? } else { sample.color };
+            out.push((sample.position, color));
+        }
         if self.pasted.iter().all(|p| !p.enabled) {
             return Ok(out);
         }

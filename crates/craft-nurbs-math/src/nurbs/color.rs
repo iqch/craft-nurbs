@@ -61,8 +61,11 @@ impl NurbsCurve {
         }
         let k = self.span(u);
         let p = self.degree;
-        let mut work =
-            (0..=p).map(|j| self.control((k - p + j) % self.controls.len()).map(|c| (c.color, c.weight))).collect::<Result<Vec<_>, _>>()?;
+        let mut work = [([0.0; 4], 0.0); 4];
+        for (j, slot) in work.iter_mut().enumerate().take(p + 1) {
+            let c = self.control((k - p + j) % self.controls.len())?;
+            *slot = (c.color, c.weight);
+        }
         for r in 1..=p {
             for j in (r..=p).rev() {
                 let i = k - p + j;
@@ -78,7 +81,7 @@ impl NurbsCurve {
                 *work.get_mut(j).ok_or(NurbsError::Index)? = (mix_color(a, b, t * bw / w, true), w);
             }
         }
-        Ok(work.last().ok_or(NurbsError::Index)?.0)
+        Ok(work.get(p).ok_or(NurbsError::Index)?.0)
     }
 }
 #[cfg(test)]

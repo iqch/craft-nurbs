@@ -18,6 +18,75 @@ struct ShadedQuad {
     points: [Point; 4],
     colors: [[f32; 4]; 4],
 }
+const STRIP_TILE: usize = 512;
+const STRIP_HALO: f64 = 2.0;
+
+// Append in source order. Dense meshes can cross every cell, so cap the
+// auxiliary index and fall back to the original ordered scan when necessary.
+struct QuadBins(Vec<Vec<usize>>);
+
+impl QuadBins {
+    fn build(
+        columns: usize,
+        rows: usize,
+        ranges: impl Iterator<Item = (std::ops::Range<usize>, std::ops::Range<usize>)>,
+    ) -> Option<Self> {
+        let mut bins = vec![Vec::new(); columns * rows];
+        let mut remaining = 1_048_576usize;
+        for (index, (xs, ys)) in ranges.enumerate() {
+            remaining = remaining.checked_sub(xs.len() * ys.len())?;
+            for y in ys {
+                for x in xs.clone() {
+                    bins[y * columns + x].push(index);
+                }
+            }
+        }
+        Some(Self(bins))
+    }
+
+    fn tiles(quads: &[MeshQuad], view: Affine, origin: Point, columns: usize, rows: usize) -> Option<Self> {
+        let axis = |coordinates: [f64; 4], start: f64, count: usize| {
+            let lo = coordinates.into_iter().fold(f64::INFINITY, f64::min);
+            let hi = coordinates.into_iter().fold(f64::NEG_INFINITY, f64::max);
+            let first = ((lo - start - STRIP_HALO) / STRIP_TILE as f64).floor() as usize;
+            let end = ((hi - start + STRIP_HALO) / STRIP_TILE as f64).ceil() as usize;
+            first.min(count)..end.min(count)
+        };
+        // The rasterizer translates the affine *before* applying it to a
+        // vertex. Avoid culling with imprecise bounds under extreme cancellation.
+        let [a, b, c, d, tx, ty] = view.as_coeffs();
+        if [tx, ty].iter().any(|v| v.abs() > 1e12) {
+            return None;
+        }
+        Self::build(columns, rows, quads.iter().map(|q| {
+            if q.pts.iter().any(|p| (a * p.x).abs().max((b * p.x).abs()).max((c * p.y).abs()).max((d * p.y).abs()) > 1e12) {
+                return (0..columns, 0..rows);
+            }
+            let points = q.pts.map(|p| view * p);
+            (axis(points.map(|p| p.x), origin.x, columns), axis(points.map(|p| p.y), origin.y, rows))
+        }))
+    }
+
+    fn bands(quads: &[ShadedQuad], height: usize, band_rows: usize) -> Option<Self> {
+        if band_rows >= height {
+            return None;
+        }
+        let row = |y: f64| ((y - 0.5).ceil() as usize).min(height);
+        Self::build(1, height.div_ceil(band_rows), quads.iter().map(|q| {
+            let ys = q.points.map(|p| p.y);
+            let first = row(ys.into_iter().fold(f64::INFINITY, f64::min));
+            let end = row(ys.into_iter().fold(f64::NEG_INFINITY, f64::max));
+            (0..1, first / band_rows..end.div_ceil(band_rows))
+        }))
+    }
+}
+
+fn selected_quads<'a, T>(quads: &'a [T], bins: Option<&'a QuadBins>, cell: usize) -> impl Iterator<Item = &'a T> {
+    let indices = bins.map(|bins| bins.0[cell].as_slice());
+    let count = indices.map_or(quads.len(), |ids| ids.len());
+    (0..count).map(move |i| &quads[indices.map_or(i, |ids| ids[i])])
+}
+
 pub fn draw_colored_quads(ctx: &mut RenderContext, view: Affine, outline: &BezPath, quads: &[MeshQuad], options: QuadOptions, ink: &impl Fn(&Color, f32) -> peniko::Color) -> bool {
     let strip_pixels = options.strip_pixels;
     let dev = view.transform_rect_bbox(craft_nurbs_geom::Shape::bounding_box(outline));
@@ -37,19 +106,25 @@ pub fn draw_colored_quads(ctx: &mut RenderContext, view: Affine, outline: &BezPa
     let (w, h) = ((x1 - x0) as usize, (y1 - y0) as usize);
     if strip_pixels && w * h > (1 << 20) {
         // Bounded strip raster tiles, with a two-pixel halo for edge sampling at seams.
-        for y in (y0 as usize..y1 as usize).step_by(512) {
-            for x in (x0 as usize..x1 as usize).step_by(512) {
-                let right = (x as f64 + 512.0).min(x1);
-                let bottom = (y as f64 + 512.0).min(y1);
+        let columns = w.div_ceil(STRIP_TILE);
+        let bins = QuadBins::tiles(quads, view, Point::new(x0, y0), columns, h.div_ceil(STRIP_TILE));
+        for (row, y) in (y0 as usize..y1 as usize).step_by(STRIP_TILE).enumerate() {
+            for (col, x) in (x0 as usize..x1 as usize).step_by(STRIP_TILE).enumerate() {
+                let cell = row * columns + col;
+                if bins.as_ref().is_some_and(|bins| bins.0[cell].is_empty()) {
+                    continue;
+                }
+                let right = (x as f64 + STRIP_TILE as f64).min(x1);
+                let bottom = (y as f64 + STRIP_TILE as f64).min(y1);
                 ctx.set_transform(Affine::IDENTITY);
                 ctx.push_clip_layer(&craft_nurbs_geom::Rect::new(x as f64, y as f64, right, bottom).to_path(0.1));
                 quad_region(
                     ctx,
                     view,
                     outline,
-                    quads,
+                    selected_quads(quads, bins.as_ref(), cell),
                     options,
-                    [(x as f64 - 2.0).max(0.0), (y as f64 - 2.0).max(0.0), (right + 2.0).min(cw), (bottom + 2.0).min(ch)],
+                    [(x as f64 - STRIP_HALO).max(0.0), (y as f64 - STRIP_HALO).max(0.0), (right + STRIP_HALO).min(cw), (bottom + STRIP_HALO).min(ch)],
                     ink,
                 );
                 ctx.pop_layer();
@@ -60,10 +135,10 @@ pub fn draw_colored_quads(ctx: &mut RenderContext, view: Affine, outline: &BezPa
     if w * h > MESH_RASTER_MAX_PIXELS || w > usize::from(u16::MAX) || h > usize::from(u16::MAX) {
         return false;
     }
-    quad_region(ctx, view, outline, quads, options, [x0, y0, x1, y1], ink);
+    quad_region(ctx, view, outline, quads.iter(), options, [x0, y0, x1, y1], ink);
     true
 }
-fn quad_region(ctx: &mut RenderContext, view: Affine, outline: &BezPath, quads: &[MeshQuad], options: QuadOptions, bounds: [f64; 4], ink: &impl Fn(&Color, f32) -> peniko::Color) {
+fn quad_region<'a>(ctx: &mut RenderContext, view: Affine, outline: &BezPath, quads: impl Iterator<Item = &'a MeshQuad>, options: QuadOptions, bounds: [f64; 4], ink: &impl Fn(&Color, f32) -> peniko::Color) {
     let [x0, y0, x1, y1] = bounds;
     let (w, h) = ((x1 - x0) as usize, (y1 - y0) as usize);
     let clear = vello_cpu::color::PremulRgba8 { r: 0, g: 0, b: 0, a: 0 };
@@ -73,7 +148,6 @@ fn quad_region(ctx: &mut RenderContext, view: Affine, outline: &BezPath, quads: 
     let QuadOptions { alpha, grow, strip_pixels, threads } = options;
     // Convert paints on the calling thread; workers see only immutable numeric samples.
     let prepared: Vec<_> = quads
-        .iter()
         .map(|q| {
             let colors = q.corners.map(|(color, opacity)| {
                 let c = if opacity > 0.0 {
@@ -99,11 +173,14 @@ fn quad_region(ctx: &mut RenderContext, view: Affine, outline: &BezPath, quads: 
         })
         .sum::<f64>()
         .ceil() as usize;
+    let workers = crate::raster_parallel::workers(work, threads).min(h).max(1);
+    let band_rows = h.div_ceil(workers);
+    let bins = QuadBins::bands(&prepared, h, band_rows);
     let rasterize = |row: usize, px: &mut [vello_cpu::color::PremulRgba8], filled: &mut [bool]| {
         let offset = row * w;
         let rows = row..row + px.len() / w;
         // Every band retains curve order, including overlapping translucent sections.
-        for q in &prepared {
+        for q in selected_quads(&prepared, bins.as_ref(), row / band_rows) {
             let mut draw = |i: usize, c| {
                 let i = i - offset;
                 // Every shaded quad is part of one source image, not another
@@ -129,7 +206,6 @@ fn quad_region(ctx: &mut RenderContext, view: Affine, outline: &BezPath, quads: 
             }
         }
     };
-    let workers = crate::raster_parallel::workers(work, threads).min(h).max(1);
     crate::raster_parallel::for_each_band_pair(&mut px, &mut filled, w, workers, rasterize);
     // Twice: the grown edge samples pixels up to about a pixel and a half out from the quads.
     let filled = spread_to_edges(&mut px, filled, w, h);
@@ -586,14 +662,21 @@ pub fn paint_sampler(paint: &craft_nurbs_color::Paint, bounds: craft_nurbs_geom:
         Paint::Gradient(g) if g.gradient.kind == GradientKind::Freeform => Some(g.freeform_on(bounds).model_field(1.0)),
         _ => None,
     };
+    let ramp = match paint {
+        Paint::Gradient(g) if freeform.is_none() => {
+            Some((g.resolve(bounds), g.gradient.kind, g.gradient.spreader(), g.gradient.sampler()))
+        }
+        _ => None,
+    };
     Ok(move |p| {
-        let (color, a) = match paint {
-            Paint::Solid { color, .. } => (*color, 1.0),
-            Paint::Gradient(g) => match &freeform {
-                Some(field) => field.sample(p),
-                None => g.gradient.sample(g.gradient.spread_param(g.resolve(bounds).param_at(g.gradient.kind, p)) as f32),
-            },
-            _ => (Color::BLACK, 0.0),
+        let (color, a) = if let Some(field) = &freeform {
+            field.sample(p)
+        } else if let Some((geometry, kind, spread, sample)) = &ramp {
+            sample(spread(geometry.param_at(*kind, p)) as f32)
+        } else if let Paint::Solid { color, .. } = paint {
+            (*color, 1.0)
+        } else {
+            (Color::BLACK, 0.0)
         };
         let [r, g, b] = color.to_rgb();
         [r, g, b, a]

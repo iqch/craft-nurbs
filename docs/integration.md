@@ -1,6 +1,6 @@
 # Host integration guide
 
-This describes the intended integration procedure, not already completed host migrations. CN.002/v0.2.0 is the validated baseline used by VC.044. CN.003 adds opt-in length-bounded sampling (release build passed, tests/commit unconfirmed); CN.004 adds per-request parallel and progressive raster APIs, validation pending; existing consumers should stay on their pinned release until migrated.
+This describes integration procedures and the supplied source-candidate status, not completed host acceptance. CN.002/v0.2.0 is the validated baseline used by VC.044. CN.003 adds opt-in length-bounded sampling (release build passed, tests/commit unconfirmed); CN.004 adds per-request parallel and progressive raster APIs, validation pending; existing consumers should stay on their pinned release until migrated.
 
 ## Shared workflow
 
@@ -16,7 +16,7 @@ Use the existing compatibility re-exports and `AreaHost`, `AreaAppearance`, `Ras
 
 ## AniCraft
 
-Proposed integration: native NURBS data within symbols/frames; evaluate keyframes and instance transforms in the host and call shared preparation/rasterization. Keep original controls, weights, profiles and dependency IDs, not PNG or Bezier-only animation data. Test symbol nesting and placement, interpolation policy, topology changes, masks, opacity and temporal cache invalidation. The library does not supply keyframe interpolation, timeline ownership, or a GPU animation backend.
+Source candidate in AniCraft AC-R239: native NURBS data within symbols/frames, host-owned Timeline and keyed attachment/CV edits, signed scale, Debris phase insertion/extraction, and shared preparation/rasterization. R240 documents this source; no completed integration acceptance is claimed. Evaluate keyframes and instance transforms in the host. Keep original controls, weights, profiles and dependency IDs, not PNG or Bezier-only animation data. Test symbol nesting and placement, interpolation policy, topology changes, masks, opacity and temporal cache invalidation. The library does not supply keyframe interpolation, timeline ownership, or a GPU animation backend. The supplied AC-R239 lockfile still selects the earlier Git SHA `9b6a12d1d05183bf3e414a7fd3fa5e785c9e7ca3`; verify the published CN.011 or later commit, update the host dependency, rebuild and test before claiming the Corner fix in AniCraft. The host must preserve the optional parameter map through save/reopen, sampling and conversion; do not round-trip mapped files with older readers.
 
 ## ComposeCraft
 
@@ -44,3 +44,7 @@ CN.006 supersedes the CN.005 candidate. The previous whole-package replacement p
 ## CN.007 native curve interchange
 
 Export the native curve and recursively collect all supported debris phase source records, including dependencies between debris bindings. Assign file-local IDs and preserve coordinate frames, source ordering and profiles; import through `CurveFile::load_json` and remap into the host document. The format does not inspect a host document or render debris automatically. Reject unsupported host-only source artwork rather than silently dropping it. See [native curve JSON](contracts/curve-json.md).
+
+## CN.008–CN.011 geometry acceptance across hosts
+
+Test longitudinal opacity independently of transverse opacity, colored ribbon alpha at joins, and Debris base-only evaluation with enabled/disabled/changed pastes. For Corner, compare public CV landmarks and seam before/after toggles, especially a periodic four-control contour with an attached curve opposite the edited Corner. Check exact outline, anchors, color and sampling agreement, multiple corners, nested attachments, animation and JSON round-trip. A deformation due to actual shape change is expected; a parameter-address jump is not. Do not silently migrate legacy anchors or claim an unchanged internal knot vector. See [geometry](contracts/geometry.md#stable-public-control-landmarks-cn011), [curve JSON](contracts/curve-json.md) and [compatibility](contracts/compatibility.md). CN.012 only updates documentation and publication revision metadata.

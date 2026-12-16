@@ -1,23 +1,24 @@
 param([ValidateSet('build','test','validate','publish')][string]$Mode = 'build')
 $ErrorActionPreference = 'Continue'
 $env:CARGO_TERM_COLOR = 'never'
-$revision = 'CN.011'
-$commitMessage = 'CN.011: Preserve public NURBS parameters across corner edits'
-# Reviewed CN.011 delta paths only; unrelated staged files are rejected.
+$revision = 'CN.014'
+$commitMessage = 'CN.014: Include pending CN.012 documentation in the CN.014 optimization update'
+# CN.014 covers the supplied CN.012 documentation and the CN.013 optimizations.
 $revisionFiles = @(
     'CHANGELOG.md'
-    'README.md'
-    'crates/craft-nurbs-math/src/nurbs/debris.rs'
-    'crates/craft-nurbs-math/src/nurbs/path.rs'
-    'crates/craft-nurbs-math/src/nurbs/path/order.rs'
-    'crates/craft-nurbs-math/src/nurbs/path/parameter.rs'
+    'crates/craft-nurbs/src/prepare.rs'
+    'crates/craft-nurbs/src/raster.rs'
+    'crates/craft-nurbs-math/src/nurbs/color.rs'
     'crates/craft-nurbs-math/src/nurbs/path/paste.rs'
     'crates/craft-nurbs-math/src/nurbs/path/sampling.rs'
-    'crates/craft-nurbs-math/src/nurbs/path/sampling/tests.rs'
-    'crates/craft-nurbs-math/src/nurbs/path/tests.rs'
+    'crates/craft-nurbs-math/src/nurbs.rs'
+    'docs/contracts/colored-nurbs.md'
+    'docs/integration.md'
     'docs/contracts/compatibility.md'
-    'docs/contracts/curve-json.md'
     'docs/contracts/geometry.md'
+    'docs/contracts/rasterization.md'
+    'docs/contracts/README.md'
+    'README.md'
     'scripts/build/cargo-output.ps1'
 )
 $started = Get-Date

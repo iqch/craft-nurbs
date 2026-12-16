@@ -186,20 +186,19 @@ impl NurbsCurve {
             path.close_path();
             return Ok(path);
         }
-        let cubic = self.to_cubic()?;
-        let mut refined = cubic.clone();
-        let mut breaks = cubic.knots.iter().copied().filter(|u| *u > 0.0 && *u < 1.0).collect::<Vec<_>>();
-        breaks.dedup();
-        for u in breaks {
-            while refined.knots.iter().filter(|&&v| v == u).count() < 3 {
-                refined = refined.insert_knot(u)?;
-            }
+        // Keep the former refined cubic size limit without constructing that curve.
+        let spans = self.knots.windows(2).filter(|pair| pair[0] < pair[1]).count();
+        if spans * 3 + 1 > MAX_CONTROLS {
+            return Err(NurbsError::Size);
         }
         let mut path = BezPath::new();
-        path.move_to(refined.control(0)?.position);
+        path.move_to(self.control(0)?.position);
         let mut stack = Vec::new();
-        for i in (0..refined.controls.len() - 1).step_by(3) {
-            stack.push(([refined.control(i)?, refined.control(i + 1)?, refined.control(i + 2)?, refined.control(i + 3)?], 0));
+        for k in self.degree..self.controls.len() {
+            if self.knots[k] == self.knots[k + 1] {
+                continue;
+            }
+            stack.push((self.cubic_span(k)?, 0));
             while let Some(([a, b, c, d], depth)) = stack.pop() {
                 if path.elements().len() >= 32768 {
                     return Err(NurbsError::Size);
@@ -275,7 +274,11 @@ impl NurbsCurve {
         }
         let k = self.span(u);
         let p = self.degree;
-        let mut work = (0..=p).map(|j| self.control((k - p + j) % self.controls.len())).collect::<Result<Vec<_>, _>>()?;
+        // Validated degrees are 1..=3. Only the first p + 1 slots participate.
+        let mut work = [self.control(k - p)?; 4];
+        for (j, slot) in work.iter_mut().enumerate().take(p + 1).skip(1) {
+            *slot = self.control((k - p + j) % self.controls.len())?;
+        }
         for r in 1..=p {
             for j in (r..=p).rev() {
                 let i = k - p + j;
@@ -289,7 +292,7 @@ impl NurbsCurve {
                 *work.get_mut(j).ok_or(NurbsError::Index)? = a.blend(b, (u - lo) / (hi - lo))?;
             }
         }
-        work.last().copied().ok_or(NurbsError::Index)
+        work.get(p).copied().ok_or(NurbsError::Index)
     }
 
     /// Shape-preserving knot insertion at fixed degree. Returns a new curve atomically.

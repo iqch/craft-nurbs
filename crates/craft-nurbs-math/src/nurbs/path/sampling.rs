@@ -31,6 +31,21 @@ pub struct CurveSample {
 const MAX_SAMPLES: usize = 32769;
 const MAX_SPANS: usize = 32768;
 
+impl NurbsCurve {
+    // Caller selects a nonempty clamped span. Elevate in descending order so
+    // the neighbouring homogeneous controls remain available until consumed.
+    pub(in crate::nurbs) fn cubic_span(&self, k: usize) -> Result<[ControlPoint; 4], NurbsError> {
+        let mut cp = Bezier::from_span(self, k)?.controls;
+        for degree in self.degree()..3 {
+            cp[degree + 1] = cp[degree];
+            for i in (1..=degree).rev() {
+                cp[i] = cp[i - 1].blend(cp[i], 1.0 - i as f64 / (degree + 1) as f64)?;
+            }
+        }
+        Ok(cp)
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Bezier {
     controls: [ControlPoint; 4],

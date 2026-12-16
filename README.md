@@ -1,6 +1,6 @@
 # Craft NURBS
 
-**CN.011 — stable public Corner parameterization (candidate)**
+**CN.012 — documentation synchronization (CN.011 geometry candidate)**
 
 Craft NURBS is a GUI-independent Rust workspace for editable rational B-spline geometry, native vector objects, colored strokes, distance-based regions, partitioned areas, SDF Meta compositions and CPU rasterization. It is intended to be shared by VectorCraft, AniCraft and ComposeCraft. A host may embed the native objects in its own document or graph without depending on another application's executable or document engine.
 
@@ -23,7 +23,7 @@ CN.006 renames the three extracted support packages to neutral identities. All s
 
 Requires Rust 1.95 or later, Cargo, and access to crates.io and the pinned storytold/craft-libs and egui Git sources for the initial dependency download. No adjacent VectorCraft checkout, Python, Qt, FFmpeg or GUI runtime is required by the workspace manifests.
 
-For CN.011, the maintainer-authorized Windows build workflow validates before Git publication. From the repository root:
+Apply CN.014 over CN.013. The reviewed paths include pending documentation from CN.012, so a separate CN.012 commit is optional. The Windows build workflow validates before Git publication. From the repository root:
 
 ```powershell
 .\scripts\build\check.cmd
@@ -40,7 +40,7 @@ cargo test --locked --workspace --doc
 cargo build --locked --workspace --release
 ```
 
-Stop on errors or warnings. The automatic commit message is: `CN.011: Preserve public NURBS parameters across corner edits`.
+Stop on errors or warnings. The automatic commit message is: `CN.014: Include pending CN.012 documentation in the CN.014 optimization update`.
 
 ## Use from another application
 
@@ -51,11 +51,20 @@ Use the public `craft_nurbs` API and its `geom`, `color` and `pathops` re-export
 craft-nurbs = { path = "../craft-nurbs/crates/craft-nurbs" }
 ```
 
-The relative path is relative to the manifest containing the dependency; adjust it for nested host crates. In a host workspace, prefer a root `[workspace.dependencies]` entry and `craft-nurbs.workspace = true` in the consuming crate. For regular builds, use a Git dependency pinned to a verified commit or release tag (see [compatibility contract](docs/contracts/compatibility.md)). The validated baseline is v0.2.0; CN.003, CN.004 and CN.006 have no confirmed release tag.
+The relative path is relative to the manifest containing the dependency; adjust it for nested host crates. In a host workspace, prefer a root `[workspace.dependencies]` entry and `craft-nurbs.workspace = true` in the consuming crate. For regular builds, use a Git dependency pinned to a verified commit or release tag (see [compatibility contract](docs/contracts/compatibility.md)). The validated baseline is v0.2.0; No later release tag is confirmed by the supplied snapshots; CN.005 was withdrawn.
 
 ## Native curve JSON files
 
 Use `CurveFile::new(curve)`, `save_json` and `load_json` for an editable native curve bundle, including all pasted subtrees. Supply file-local source records and live debris bindings to transfer native debris phases, references and anchors without depending on a host document. For in-memory exchange use `to_json` / `from_json`. See [curve JSON contract](docs/contracts/curve-json.md) for exact fields, limits and host responsibilities. Arbitrary host artwork and external resource resolution are not part of this format.
+
+## Native geometry and attachment changes (CN.008–CN.011)
+
+- CN.008: independent longitudinal `length_opacity` for Colored NURBS, sampled by normalized arc length; existing data defaults to constant 1. The transverse opacity profile remains separate.
+- CN.009: colored ribbon rasterization avoids repeated alpha accumulation within one stroke ribbon; authored ordering between strokes remains.
+- CN.010: `DebrisFrames` uses base-only evaluation, even when the path contains Pasted curves. Existing anchors projected against a formerly composed guide may require host-side rebinding; the library does not migrate them automatically.
+- CN.011: public CV parameter landmarks and the periodic seam survive Corner toggles using an optional serialized `parameter_map` on joined paths. The internal rational pieces/knots may change; attached geometry still follows actual base deformation. Evaluation, color, sampling and exact pasted ranges use the same public mapping. Legacy paths without a map retain their existing evaluation; old readers may discard new maps and must not edit/round-trip mapped paths. Adding/removing CVs, closure changes and fresh topology construction are not covered by the Corner-preservation guarantee.
+
+Pasted and Debris remain distinct: open Pasted replacement ranges on a common base must be disjoint; closed Pasted contours and Debris can overlap. The shared library supplies geometry, binding and portable data; the host owns animation channels, phase/attachment editing UI, key isolation, extraction workflow and Undo. See [geometry](docs/contracts/geometry.md), [native curve JSON](docs/contracts/curve-json.md) and [host integration](docs/integration.md). CN.012 changes documentation and publication revision metadata only; it introduces no new algorithm or schema.
 
 ## Output-pixel sampling
 

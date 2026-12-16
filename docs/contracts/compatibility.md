@@ -1,6 +1,6 @@
 # Compatibility and versioning contract
 
-Development revision CN.007, Cargo package version 0.23.0, `ObjectSet` schema 1 and the new independent curve file format version 1 are separate version axes. Git commit IDs identify exact source and documentation. CN.007 is not a release tag or compatibility guarantee. Do not infer package version from ZIP revision.
+Development revision CN.014 (evaluation and raster optimizations), Cargo package version 0.23.0, `ObjectSet` schema 1 and the new independent curve file format version 1 are separate version axes. Git commit IDs identify exact source and documentation. CN.014 retains the existing public API and wire formats. Numerical and raster comparisons are pending. Do not infer package version from ZIP revision.
 
 For ordinary host builds, pin a verified repository commit. Example template (replace the placeholder with a real full commit SHA):
 

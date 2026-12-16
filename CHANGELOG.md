@@ -1,3 +1,22 @@
+## CN.014 - cumulative publication allowlist (2026-12-16)
+
+- Include docs/contracts/colored-nurbs.md and docs/integration.md from the supplied CN.012 snapshot alongside all CN.013 paths. The two documents remain in place. Unrelated tracked and staged changes are still rejected.
+- Apply over CN.013. No Rust, dependency or validation step changes.
+
+## CN.013 - curve evaluation and CPU raster optimizations (2026-12-16)
+
+- Update validated private control copies in place for transforms and Pasted materialization.
+- Use four stack slots for de Boor evaluation and reuse the position/RGBA result in RGB sampling. Keep HSV interpolation separate.
+- Skip absent fills, use a standalone stroke raster directly and skip the identity opacity pass. Prepare ordinary gradient geometry, spread and stop lookup once per sampler.
+- Extract nonempty spans locally for display paths, including local degree elevation. Keep clamping at periodic seams and the existing display limits.
+- Index quads by strip tile and worker band in source order, retaining the two-pixel halo and a bounded fallback.
+- Public interfaces, dependency versions, JSON and parameter maps are unchanged. No validation or timing results for this revision. Compare rational outlines, periodic seams and tiled translucent ribbons before publication.
+
+## CN.012 — documentation synchronization (2026-12-16)
+
+- Update README, contract index, compatibility and integration guide to describe CN.008–CN.011 and the supplied AniCraft R239 source candidate without claiming host adoption of CN.011.
+- Advance revision publication metadata and reviewed documentation allowlist. No geometry, dependency, package version or envelope changes. No new build/test result.
+
 ## CN.011 — stable public parameter landmarks during Corner edits (2026-12-16)
 
 - Preserve the public Greville parameter landmarks of all authored controls when toggling corners, including the cyclic seam, while rebuilding the affected internal rational pieces. Track public control order by index, not coincident position.
