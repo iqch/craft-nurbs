@@ -1,3 +1,10 @@
+## CN.011 — stable public parameter landmarks during Corner edits (2026-12-16)
+
+- Preserve the public Greville parameter landmarks of all authored controls when toggling corners, including the cyclic seam, while rebuilding the affected internal rational pieces. Track public control order by index, not coincident position.
+- Serialize an optional monotone `parameter_map` in joined paths. Old paths without it retain their saved evaluation; older readers do not preserve the new map. Keep the map through control edits, transforms, attachment materialization and shape-preserving refinement.
+- Apply the public mapping consistently to knots, color, rational length sampling, and exact pasted outline ranges (including the stored periodic seam). Debris uses the same base-only evaluation. Keep all authored attachment coordinates and scale values unchanged on a corner toggle.
+- Add regressions for unequal splits, periodic corners and coincident CVs, legacy JSON, parameter maps, refinement, attachment materialization, pasted seam/outline agreement and rational sampling. Standalone validation and host integration pending.
+
 ## CN.010 — base-only Debris guide correction (2026-12-05)
 
 - Use base NURBS evaluation for every DebrisFrames operation; pasted geometry no longer affects length, projection, tangent/normal frames or materialization.

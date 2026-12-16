@@ -22,11 +22,11 @@ impl<'a> DebrisFrames<'a> {
     pub fn new(curve: &'a NurbsPath) -> Result<Self, NurbsError> {
         let mut params = curve.knots();
         params.extend((0..=512).map(|i| i as f64 / 512.0));
+        params.sort_by(f64::total_cmp);
+        params.dedup();
         if params.len() > 16384 {
             return Err(NurbsError::Size);
         }
-        params.sort_by(f64::total_cmp);
-        params.dedup();
         let mut grid = Vec::with_capacity(params.len());
         let mut length = 0.0;
         for u in params {

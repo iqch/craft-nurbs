@@ -14,6 +14,8 @@ pub struct NurbsPath {
     pasted: Vec<NurbsPaste>,
     control_start: usize,
     parameter_start: f64,
+    // Monotone map from public U to the seam-relative piece parameter.
+    parameter_map: Vec<[f64; 2]>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
@@ -26,6 +28,8 @@ enum PathRepr {
         #[serde(default)]
         parameter_start: f64,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        parameter_map: Vec<[f64; 2]>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pasted: Vec<NurbsPaste>,
     },
     // Existing NURBS objects used this exact curve representation.
@@ -36,8 +40,8 @@ impl TryFrom<PathRepr> for NurbsPath {
     fn try_from(value: PathRepr) -> Result<Self, NurbsError> {
         match value {
             PathRepr::Legacy(c) => Self::from_curve(c),
-            PathRepr::Joined { pieces, periodic, pasted, control_start, parameter_start } => {
-                Self::from_parts(pieces, periodic)?.ordered(control_start, parameter_start)?.with_pastes(pasted)
+            PathRepr::Joined { pieces, periodic, pasted, control_start, parameter_start, parameter_map } => {
+                Self::from_parts(pieces, periodic)?.ordered(control_start, parameter_start)?.with_parameter_map(parameter_map)?.with_pastes(pasted)
             }
         }
     }
@@ -46,6 +50,7 @@ impl From<NurbsPath> for PathRepr {
     fn from(value: NurbsPath) -> Self {
         if value.control_start == 0
             && value.parameter_start == 0.0
+            && value.parameter_map.is_empty()
             && value.pasted.is_empty()
             && value.pieces.len() == 1
             && (!value.periodic || value.pieces.first().is_some_and(NurbsCurve::is_periodic))
@@ -59,6 +64,7 @@ impl From<NurbsPath> for PathRepr {
             pasted: value.pasted,
             control_start: value.control_start,
             parameter_start: value.parameter_start,
+            parameter_map: value.parameter_map,
         }
     }
 }
@@ -79,7 +85,7 @@ impl NurbsPath {
                 return Err(NurbsError::Join);
             }
             let controls = pieces.first().ok_or(NurbsError::Size)?.controls().to_vec();
-            return Ok(Self { pieces, periodic, controls, corners: vec![], pasted: vec![], control_start: 0, parameter_start: 0.0 });
+            return Ok(Self { pieces, periodic, controls, corners: vec![], pasted: vec![], control_start: 0, parameter_start: 0.0, parameter_map: vec![] });
         }
         let mut controls = Vec::new();
         let mut corners = Vec::new();
@@ -105,7 +111,7 @@ impl NurbsPath {
         if controls.len() < 2 {
             return Err(NurbsError::Size);
         }
-        Ok(Self { pieces, periodic, controls, corners, pasted: vec![], control_start: 0, parameter_start: 0.0 })
+        Ok(Self { pieces, periodic, controls, corners, pasted: vec![], control_start: 0, parameter_start: 0.0, parameter_map: vec![] })
     }
     /// Topology changes may reshape the curve; each stretch has its own automatic degree.
     pub fn with_topology(controls: Vec<ControlPoint>, mut corners: Vec<usize>, periodic: bool) -> Result<Self, NurbsError> {
@@ -170,16 +176,26 @@ impl NurbsPath {
         for (i, piece) in self.pieces.iter().enumerate() {
             for &u in piece.knots().iter().filter(|u| **u >= 0.0 && **u <= 1.0) {
                 let t = (i as f64 + u) / count;
-                out.push(if self.periodic && self.parameter_start != 0.0 { (t - self.parameter_start).rem_euclid(1.0) } else { t });
+                let raw = if self.periodic && self.parameter_start != 0.0 { (t - self.parameter_start).rem_euclid(1.0) } else { t };
+                out.push(self.public_parameter(raw));
             }
         }
+        if !self.parameter_map.is_empty() {
+            // The map changes speed at these public parameters, even when the
+            // underlying rational span does not change there.
+            out.extend(self.parameter_map.iter().map(|p| p[0]));
+        }
         out.sort_by(f64::total_cmp);
+        if !self.parameter_map.is_empty() {
+            out.dedup();
+        }
         out
     }
     fn parameter(&self, u: f64) -> Result<(usize, f64), NurbsError> {
         if !u.is_finite() || !(0.0..=1.0).contains(&u) {
             return Err(NurbsError::Parameter);
         }
+        let u = self.mapped_parameter(u);
         let u = if self.periodic && self.parameter_start != 0.0 { (u + self.parameter_start).rem_euclid(1.0) } else { u };
         let value = u * self.pieces.len() as f64;
         let i = (value.floor() as usize).min(self.pieces.len() - 1);
@@ -293,7 +309,7 @@ impl NurbsPath {
             let last = pieces.last_mut().ok_or(NurbsError::Index)?;
             *last = last.set_control(last.controls().len() - 1, control)?;
         }
-        self.keep_pastes(Self::from_parts(pieces, self.periodic)?.ordered(self.control_start, self.parameter_start))
+        self.keep_pastes(self.rebuild_pieces(pieces))
     }
     pub fn append_control(&self, control: ControlPoint) -> Result<Self, NurbsError> {
         if self.controls.len() >= MAX_CONTROLS {
@@ -351,7 +367,7 @@ impl NurbsPath {
         *piece = piece.insert_vertex(t)?;
         let result = Self::from_parts(pieces, self.periodic)?;
         if self.control_start == 0 {
-            self.keep_pastes(result.ordered(0, self.parameter_start))
+            self.keep_pastes(result.ordered(0, self.parameter_start)?.with_parameter_map(self.parameter_map.clone()))
         } else {
             self.restore_order(result, *self.controls.first().ok_or(NurbsError::Size)?, Some(self.parameter_start))
         }
@@ -364,6 +380,8 @@ mod tests;
 
 #[path = "path/order.rs"]
 mod order;
+#[path = "path/parameter.rs"]
+mod parameter;
 #[path = "path/paste.rs"]
 mod paste;
 pub use paste::{NurbsPaste, PasteAnchor, PasteMode};

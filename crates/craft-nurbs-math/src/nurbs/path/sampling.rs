@@ -135,7 +135,23 @@ fn base_spans(path: &NurbsPath) -> Result<Vec<Span>, NurbsError> {
                 let span = Span { a: a + shift, b: b + shift, bezier };
                 let lo = span.a.max(0.0);
                 let hi = span.b.min(1.0);
-                if hi > lo { push_span(&mut out, span.crop(lo, hi)?)?; }
+                if hi <= lo { continue; }
+                // A public-to-internal map is affine only between its landmarks.
+                // Split the rational span at those raw parameters before mapping
+                // its bounds, so pixel-space sampling agrees with evaluate(U).
+                let epsilon = 8.0 * f64::EPSILON;
+                let begin = path.parameter_map.partition_point(|p| p[1] <= lo + epsilon);
+                let end = path.parameter_map.partition_point(|p| p[1] < hi - epsilon).max(begin);
+                let mut a = lo;
+                for b in path.parameter_map[begin..end].iter().map(|p| p[1]).chain(std::iter::once(hi)) {
+                    let public_a = path.public_parameter(a);
+                    let public_b = path.public_parameter(b);
+                    if public_b > public_a {
+                        let part = span.crop(a, b)?;
+                        push_span(&mut out, Span { a: public_a, b: public_b, bezier: part.bezier })?;
+                    }
+                    a = b;
+                }
             }
         }
     }

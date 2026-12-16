@@ -99,3 +99,29 @@ fn periodic_public_seam_and_reversed_paste() {
     verify(&path, Affine::IDENTITY, &samples, 2.0);
     assert!(samples.iter().any(|s| s.point.y > 15.0));
 }
+
+#[test]
+fn mapped_corner_sampling_matches_rational_evaluation() {
+    let path = NurbsPath::from_controls(vec![cp(0.0,0.0,1.0),cp(60.0,0.0,2.0),cp(60.0,60.0,1.0),cp(0.0,60.0,1.0),cp(-20.0,30.0,0.7)]).unwrap().with_periodic(true).unwrap();
+    let first = path.toggle_corner(3).unwrap();
+    let second = first.toggle_corner(1).unwrap();
+    for mapped in [first, second] {
+        let xf = Affine::scale_non_uniform(1.2, 0.7);
+        let samples = mapped.sample_by_length_with_parameters(xf, options(2.0), &[0.137, 0.801]).unwrap();
+        verify(&mapped, xf, &samples, 2.0);
+    }
+}
+
+#[test]
+fn mapped_paste_source_and_periodic_parent_share_public_parameter_space() {
+    use crate::{NurbsPaste, PasteAnchor};
+    let base = NurbsPath::from_controls(vec![cp(0.0,0.0,1.0),cp(100.0,0.0,1.0),cp(100.0,100.0,1.0),cp(0.0,100.0,1.0)]).unwrap().with_periodic(true).unwrap().toggle_corner(2).unwrap();
+    let source = NurbsPath::from_controls(vec![cp(0.0,0.0,1.0),cp(1.0,2.0,1.0),cp(3.0,3.0,1.0),cp(4.0,2.0,1.0),cp(5.0,0.0,1.0)]).unwrap().toggle_corner(1).unwrap();
+    let paste = NurbsPaste { name: "wrap".into(), curve: source.clone(), enabled: true, mode: PasteMode::Normalized, scale: 1.0,
+        anchors: [0.9, 0.95, 1.0, 1.05, 1.1].into_iter().enumerate().map(|(i, coordinate)| PasteAnchor { coordinate, tangent: 0.0, normal: if i == 0 || i == 4 { 0.0 } else { -20.0 } }).collect() };
+    let composed = base.with_pastes(vec![paste]).unwrap();
+    let child = composed.materialize_at(&["wrap".into()]).unwrap();
+    assert_eq!(child.control_parameters(), source.control_parameters());
+    let samples = composed.sample_by_length(Affine::IDENTITY, options(2.0)).unwrap();
+    verify(&composed, Affine::IDENTITY, &samples, 2.0);
+}

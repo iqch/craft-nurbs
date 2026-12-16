@@ -1,14 +1,23 @@
 param([ValidateSet('build','test','validate','publish')][string]$Mode = 'build')
 $ErrorActionPreference = 'Continue'
 $env:CARGO_TERM_COLOR = 'never'
-$revision = 'CN.010'
-$commitMessage = 'CN.010: Keep Debris guide on the authored base NURBS'
-# Reviewed CN.010 delta paths only; unrelated staged files are rejected.
+$revision = 'CN.011'
+$commitMessage = 'CN.011: Preserve public NURBS parameters across corner edits'
+# Reviewed CN.011 delta paths only; unrelated staged files are rejected.
 $revisionFiles = @(
     'CHANGELOG.md'
+    'README.md'
     'crates/craft-nurbs-math/src/nurbs/debris.rs'
-    'docs/contracts/geometry.md'
+    'crates/craft-nurbs-math/src/nurbs/path.rs'
+    'crates/craft-nurbs-math/src/nurbs/path/order.rs'
+    'crates/craft-nurbs-math/src/nurbs/path/parameter.rs'
+    'crates/craft-nurbs-math/src/nurbs/path/paste.rs'
+    'crates/craft-nurbs-math/src/nurbs/path/sampling.rs'
+    'crates/craft-nurbs-math/src/nurbs/path/sampling/tests.rs'
+    'crates/craft-nurbs-math/src/nurbs/path/tests.rs'
+    'docs/contracts/compatibility.md'
     'docs/contracts/curve-json.md'
+    'docs/contracts/geometry.md'
     'scripts/build/cargo-output.ps1'
 )
 $started = Get-Date

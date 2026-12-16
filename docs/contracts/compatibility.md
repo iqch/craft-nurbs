@@ -18,3 +18,5 @@ Policy for future changes: document every public API/behavior change, add releva
 CN.006 changes the identities of the three extracted packages. It is not a drop-in replacement for the product package names. Keep application-local geometry and paint types at the host boundary and convert explicitly where required. A host may share the neutral types directly if their semantics match. See [host boundary](host-boundary.md). The CN.005 upstream import was withdrawn.
 
 CN.007 adds `CurveFile` with its own format marker/version, without migrating existing native model data. See [native curve JSON](curve-json.md). `serde_json` is now a runtime dependency at the already locked version.
+
+CN.011 adds an optional `NurbsPath.parameter_map` for stable public control parameters during corner edits. The new reader preserves old path evaluation when the field is absent. Older readers may ignore the field, so downgrade or editing mapped paths with older versions is not supported. Package versions, the dependency graph and the envelope versions are unchanged. See [geometry](geometry.md#stable-public-control-landmarks-cn011).

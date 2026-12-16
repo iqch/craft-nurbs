@@ -73,7 +73,7 @@ fn periodic_corners_wrap_and_survive_native_geometry_roundtrip() {
     let corner = smooth.toggle_corner(3).unwrap();
     assert_eq!(corner.corners(), &[3]);
     assert_eq!(corner.controls(), smooth.controls());
-    assert!(corner.evaluate((1.0 - corner.parameter_start).rem_euclid(1.0)).unwrap().distance(open.controls()[3].position) < 1e-8);
+    assert!(corner.evaluate(corner.control_parameters()[3]).unwrap().distance(open.controls()[3].position) < 1e-8);
     let point = ControlPoint::new(Point::new(-50.0, 20.0), corner.controls()[3].weight);
     let moved = corner.set_control(3, point).unwrap();
     assert_eq!(moved.pieces().first().unwrap().controls().first(), Some(&point));
@@ -205,4 +205,97 @@ fn corner_weight_is_locked_but_position_and_color_remain_editable() {
     p.weight *= 2.0;
     smooth = smooth.set_control(2, p).unwrap();
     assert_eq!(smooth.controls()[2].weight, p.weight);
+}
+
+fn same_landmarks(a: &NurbsPath, b: &NurbsPath) {
+    let old = a.control_parameters();
+    let new = b.control_parameters();
+    assert_eq!(old.len(), new.len());
+    for (i, (x, y)) in old.into_iter().zip(new).enumerate() {
+        assert!((x - y).abs() < 1e-12, "CV {i}: {x} != {y}");
+    }
+    for &i in b.corners() {
+        assert!(b.evaluate(b.control_parameters()[i]).unwrap().distance(b.controls()[i].position) < 1e-8);
+    }
+}
+
+#[test]
+fn unequal_corner_splits_keep_existing_public_cv_landmarks() {
+    let mut cp = controls();
+    cp.push(ControlPoint::new(Point::new(400.0, -60.0), 1.0));
+    cp.push(ControlPoint::new(Point::new(500.0, 10.0), 1.0));
+    let original = NurbsPath::from_controls(cp).unwrap();
+    let first = original.toggle_corner(3).unwrap();
+    same_landmarks(&original, &first);
+    let second = first.toggle_corner(1).unwrap();
+    same_landmarks(&original, &second);
+    let from = original.control_parameters()[3];
+    for i in 0..=100 {
+        let u = from + (1.0 - from) * i as f64 / 100.0;
+        assert!(first.evaluate(u).unwrap().distance(second.evaluate(u).unwrap()) < 1e-8, "unaffected piece at {u}");
+    }
+    let merged = second.toggle_corner(1).unwrap();
+    same_landmarks(&original, &merged);
+    same_landmarks(&original, &merged.toggle_corner(3).unwrap());
+}
+
+#[test]
+fn periodic_corner_landmarks_keep_seam_with_coincident_controls() {
+    let mut cp = controls();
+    cp[4] = cp[0];
+    let original = NurbsPath::from_curve(NurbsCurve::periodic_from_controls(cp).unwrap()).unwrap();
+    let mut path = original.clone();
+    for i in [3, 1, 4, 0, 2, 3, 4, 0, 2, 1] {
+        path = path.toggle_corner(i).unwrap();
+        assert_eq!(path.controls(), original.controls());
+        same_landmarks(&original, &path);
+        assert!(path.evaluate(0.0).unwrap().distance(path.evaluate(1.0).unwrap()) < 1e-8);
+        let wire = serde_json::to_value(&path).unwrap();
+        let restored: NurbsPath = serde_json::from_value(wire).unwrap();
+        assert_eq!(restored, path);
+        same_landmarks(&original, &restored);
+    }
+    for i in 0..=100 {
+        let u = i as f64 / 100.0;
+        assert!(path.evaluate(u).unwrap().distance(original.evaluate(u).unwrap()) < 1e-8);
+    }
+}
+
+#[test]
+fn legacy_parameterization_is_not_migrated_and_invalid_maps_are_rejected() {
+    let original = NurbsPath::with_topology(controls(), vec![1, 3], true).unwrap();
+    let wire = serde_json::to_value(&original).unwrap();
+    assert!(wire.get("parameter_map").is_none());
+    let restored: NurbsPath = serde_json::from_value(wire.clone()).unwrap();
+    assert_eq!(restored, original);
+    for i in 0..=100 {
+        let u = i as f64 / 100.0;
+        assert_eq!(restored.evaluate(u).unwrap(), original.evaluate(u).unwrap());
+    }
+    for map in [serde_json::json!([[0.0, 0.0], [0.5, 0.8], [0.9, 0.7], [1.0, 1.0]]),
+                serde_json::json!([[0.1, 0.0], [1.0, 1.0]]),
+                serde_json::json!([[0.0, 0.0], [0.0, 0.5], [1.0, 1.0]])] {
+        let mut invalid = wire.clone();
+        invalid["parameter_map"] = map;
+        assert!(serde_json::from_value::<NurbsPath>(invalid).is_err());
+    }
+}
+
+#[test]
+fn mapped_path_survives_control_edits_transform_and_refinement() {
+    let original = NurbsPath::from_controls(controls()).unwrap().with_periodic(true).unwrap();
+    let path = original.toggle_corner(3).unwrap();
+    let mut cp = path.controls()[0];
+    cp.position.x += 10.0;
+    let edited = path.set_control(0, cp).unwrap();
+    same_landmarks(&path, &edited);
+    let xf = kurbo::Affine::translate((20.0, -10.0));
+    let transformed = edited.transformed(xf).unwrap();
+    same_landmarks(&edited, &transformed);
+    let refined = edited.insert_vertex(0.231).unwrap();
+    for i in 0..=100 {
+        let u = i as f64 / 100.0;
+        assert!(transformed.evaluate(u).unwrap().distance(xf * edited.evaluate(u).unwrap()) < 1e-8);
+        assert!(refined.evaluate(u).unwrap().distance(edited.evaluate(u).unwrap()) < 1e-8);
+    }
 }

@@ -1,6 +1,6 @@
 # Craft NURBS
 
-**CN.007 — native curve JSON interchange (candidate)**
+**CN.011 — stable public Corner parameterization (candidate)**
 
 Craft NURBS is a GUI-independent Rust workspace for editable rational B-spline geometry, native vector objects, colored strokes, distance-based regions, partitioned areas, SDF Meta compositions and CPU rasterization. It is intended to be shared by VectorCraft, AniCraft and ComposeCraft. A host may embed the native objects in its own document or graph without depending on another application's executable or document engine.
 
@@ -23,7 +23,7 @@ CN.006 renames the three extracted support packages to neutral identities. All s
 
 Requires Rust 1.95 or later, Cargo, and access to crates.io and the pinned storytold/craft-libs and egui Git sources for the initial dependency download. No adjacent VectorCraft checkout, Python, Qt, FFmpeg or GUI runtime is required by the workspace manifests.
 
-For CN.007, the maintainer-authorized Windows build workflow validates before Git publication. From the repository root:
+For CN.011, the maintainer-authorized Windows build workflow validates before Git publication. From the repository root:
 
 ```powershell
 .\scripts\build\check.cmd
@@ -40,7 +40,7 @@ cargo test --locked --workspace --doc
 cargo build --locked --workspace --release
 ```
 
-Stop on errors or warnings. The automatic commit message is: `CN.007: Add native curve JSON interchange with debris bindings`.
+Stop on errors or warnings. The automatic commit message is: `CN.011: Preserve public NURBS parameters across corner edits`.
 
 ## Use from another application
 

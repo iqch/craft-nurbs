@@ -57,16 +57,19 @@ impl<'a> Frames<'a> {
         knots.dedup();
         let mut grid = vec![(0.0, base.evaluate(0.0)?, 0.0)];
         let mut length = 0.0;
+        // Mapped paths can additionally contain one landmark per authored CV.
+        let limit = if base.parameter_map.is_empty() { 131073 } else { 262145 };
         for span in knots.windows(2) {
             let [a, b] = *span else { continue };
             if b <= a {
                 continue;
             }
             for i in 1..=32 {
-                if grid.len() >= 131073 {
+                if grid.len() >= limit {
                     return Err(NurbsError::Size);
                 }
-                let u = a + (b - a) * i as f64 / 32.0;
+                let u = if i == 32 { b } else { (a + (b - a) * i as f64 / 32.0).min(b) };
+                if u <= grid.last().ok_or(NurbsError::Numerical)?.0 { continue; }
                 let point = base.evaluate(u)?;
                 length += point.distance(grid.last().ok_or(NurbsError::Numerical)?.1);
                 grid.push((u, point, length));
@@ -192,8 +195,7 @@ impl<'a> Frames<'a> {
             }
             offset += piece.controls().len() - 1;
         }
-        NurbsPath::from_parts(pieces, pasted.curve.periodic)?
-            .ordered(pasted.curve.control_start, pasted.curve.parameter_start)?
+        pasted.curve.rebuild_pieces(pieces)?
             .with_pastes(pasted.curve.pasted.clone())
     }
 }
@@ -486,7 +488,7 @@ impl NurbsPath {
                 *piece = piece.set_control(i, ControlPoint { position: xf * c.position, ..c })?;
             }
         }
-        let result = Self::from_parts(pieces, self.periodic)?.ordered(self.control_start, self.parameter_start)?;
+        let result = self.rebuild_pieces(pieces)?;
         if self.pasted.is_empty() {
             return Ok(result);
         }
@@ -679,23 +681,28 @@ impl NurbsPath {
     }
     fn base_range(&self, a: f64, b: f64, tolerance: f64) -> Result<BezPath, NurbsError> {
         let reverse = b < a;
-        let (a, b) = (a.min(b), a.max(b));
+        // The public interval must be cut in the same internal coordinates as
+        // evaluate(U). A periodic interval may cross the stored piece seam.
+        let a_raw = self.mapped_parameter(a.min(b)) + self.parameter_start;
+        let b_raw = self.mapped_parameter(a.max(b)) + self.parameter_start;
         let count = self.pieces.len() as f64;
         let mut out = BezPath::new();
-        for (i, source) in self.pieces.iter().enumerate() {
-            let start = (a * count - i as f64).max(0.0);
-            let end = (b * count - i as f64).min(1.0);
-            if end <= start {
-                continue;
+        for turn in 0..=usize::from(self.periodic && self.parameter_start != 0.0) {
+            for (i, source) in self.pieces.iter().enumerate() {
+                let start = ((a_raw - turn as f64) * count - i as f64).clamp(0.0, 1.0);
+                let end = ((b_raw - turn as f64) * count - i as f64).clamp(0.0, 1.0);
+                if end <= start {
+                    continue;
+                }
+                let mut piece = source.as_clamped()?;
+                if end < 1.0 {
+                    piece = piece.split(end)?.0;
+                }
+                if start > 0.0 {
+                    piece = piece.split(start / end)?.1;
+                }
+                append_path(&mut out, piece.to_bezpath(tolerance)?)?;
             }
-            let mut piece = source.as_clamped()?;
-            if end < 1.0 {
-                piece = piece.split(end)?.0;
-            }
-            if start > 0.0 {
-                piece = piece.split(start / end)?.1;
-            }
-            append_path(&mut out, piece.to_bezpath(tolerance)?)?;
         }
         Ok(if reverse { out.reverse_subpaths() } else { out })
     }
@@ -911,4 +918,40 @@ mod tests {
         assert_eq!(third.pastes().len(), 3);
         assert!(c.duplicate_paste("Petal", Some("Petal")).is_err());
     }
+    #[test]
+    fn periodic_corner_keeps_paste_on_its_side_and_outline_matches_public_u() {
+        use crate::nurbs::debris::{DebrisAnchor, DebrisFrames};
+        // Smooth square: U=.5 is near the upper left CV, not the bottom.
+        let base = path(&[(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)]).with_periodic(true).unwrap();
+        let source = path(&[(0.0, 0.0), (-20.0, 10.0), (0.0, 20.0)]);
+        let paste = NurbsPaste { name: "left".into(), curve: source.clone(), mode: PasteMode::Normalized, enabled: true, scale: 1.0,
+            anchors: vec![PasteAnchor { coordinate: 0.45, tangent: 0.0, normal: 0.0 },
+                          PasteAnchor { coordinate: 0.5, tangent: 0.0, normal: 20.0 },
+                          PasteAnchor { coordinate: 0.55, tangent: 0.0, normal: 0.0 }] };
+        let attached = base.with_pastes(vec![paste]).unwrap();
+        let changed = attached.toggle_corner(2).unwrap();
+        assert_eq!(changed.pastes(), attached.pastes());
+        assert_eq!(changed.paste_ranges("left").unwrap().0, [0.45, 0.55]);
+        for u in [0.45, 0.55] {
+            let p = changed.evaluate(u).unwrap();
+            assert!(p.x < 50.0 && p.y > 50.0, "paste switched sides: {p:?}");
+            close(changed.evaluate_composed(u).unwrap(), p);
+        }
+        let anchor = DebrisAnchor { u: 0.5, tangent: 0.0, normal: 0.0 };
+        close(DebrisFrames::new(&changed).unwrap().materialize(anchor, [0.0, 1.0], 1.0, 0.0).unwrap(), changed.evaluate(0.5).unwrap());
+        check_outline(&changed);
+        let restored = changed.toggle_corner(2).unwrap();
+        for i in 0..=30 {
+            let u = i as f64 / 30.0;
+            close(restored.evaluate_composed(u).unwrap(), attached.evaluate_composed(u).unwrap());
+        }
+        let seam = NurbsPaste { name: "seam".into(), curve: source, mode: PasteMode::Normalized, enabled: true, scale: -1.0,
+            anchors: vec![PasteAnchor { coordinate: 0.9, tangent: 0.0, normal: 0.0 },
+                          PasteAnchor { coordinate: 1.0, tangent: 0.0, normal: 20.0 },
+                          PasteAnchor { coordinate: 1.1, tangent: 0.0, normal: 0.0 }] };
+        let across = changed.with_pastes(vec![seam]).unwrap().toggle_corner(0).unwrap();
+        check_outline(&across);
+        close(across.evaluate_composed(0.0).unwrap(), across.evaluate_composed(1.0).unwrap());
+    }
+
 }

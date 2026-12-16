@@ -49,17 +49,32 @@ impl NurbsPath {
             return self.keep_pastes(Self::with_topology(controls, vec![], true));
         }
         let start = (raw.controls.len() - index) % raw.controls.len();
+        let preserve_map = phase.is_some();
         let phase = phase.unwrap_or_else(|| raw.phase_for_control(index));
-        self.keep_pastes(raw.ordered(start, if self.periodic { phase.rem_euclid(1.0) } else { 0.0 }))
+        let result = raw.ordered(start, if self.periodic { phase.rem_euclid(1.0) } else { 0.0 })?;
+        self.keep_pastes(if preserve_map { result.with_parameter_map(self.parameter_map.clone()) } else { Ok(result) })
     }
+    /// Change corner topology without renumbering public control parameters.
     pub fn toggle_corner(&self, index: usize) -> Result<Self, NurbsError> {
         let local = self.raw_index(index)?;
-        if self.periodic && self.corners.len() == 1 && self.is_corner(index) {
-            return self.keep_pastes(Self::with_topology(self.controls.clone(), vec![], true));
-        }
-        let raw = Self::from_parts(self.pieces.clone(), self.periodic)?;
-        let result = raw.toggle_corner_raw(local)?;
-        self.restore_order(result, *self.controls.first().ok_or(NurbsError::Size)?, None)
+        let n = self.controls.len();
+        let (result, start) = if self.periodic && self.corners.len() == 1 && self.is_corner(index) {
+            (Self::with_topology(self.controls.clone(), vec![], true)?, 0)
+        } else {
+            let raw = Self::from_parts(self.pieces.clone(), self.periodic)?;
+            // Track the exact permutation, not a search by control position (CVs may coincide).
+            let rotation = if self.periodic && raw.corners.is_empty() {
+                local
+            } else if self.periodic && local == 0 && raw.is_corner(0) {
+                *raw.corners.last().ok_or(NurbsError::Index)?
+            } else {
+                0
+            };
+            let result = raw.toggle_corner_raw(local)?;
+            (Self::from_parts(result.pieces, self.periodic)?, (self.control_start + rotation) % n)
+        };
+        let result = result.ordered(start, 0.0)?.preserve_control_parameters(self)?;
+        self.keep_pastes(Ok(result))
     }
     pub fn remove_control(&self, index: usize) -> Result<Self, NurbsError> {
         let local = self.raw_index(index)?;
