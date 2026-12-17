@@ -1,17 +1,14 @@
 param([ValidateSet('build','test','validate','publish')][string]$Mode = 'build')
 $ErrorActionPreference = 'Continue'
 $env:CARGO_TERM_COLOR = 'never'
-$revision = 'CN.015'
-$commitMessage = 'CN.015: Add fill-only Debris cutouts on closed curves'
+$revision = 'CN.017'
+$commitMessage = 'CN.017: Batch update NURBS path positions'
 $revisionFiles = @(
     'CHANGELOG.md'
     'README.md'
-    'crates/craft-nurbs/src/curve_file.rs'
-    'crates/craft-nurbs/src/prepare.rs'
-    'crates/craft-nurbs/tests/curve_file.rs'
+    'crates/craft-nurbs-math/src/nurbs/path.rs'
     'docs/contracts/README.md'
     'docs/contracts/curve-json.md'
-    'docs/contracts/rasterization.md'
     'scripts/build/cargo-output.ps1'
 )
 $started = Get-Date

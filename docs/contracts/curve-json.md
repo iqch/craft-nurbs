@@ -43,3 +43,5 @@ The added integration tests cover native equality, periodic/corner and refined r
 ### CN.015 cutout
 
 Each Debris binding accepts an optional JSON boolean `"cutout": true`. Absence and false mean ordinary drawing. False is omitted on save. CurveFile stays at version 1. Older strict readers reject true. Rust struct literals must specify `cutout: false` for the previous behavior.
+
+CN.017: NurbsPath::with_control_positions accepts one position per public control. It preserves weights, colors, joined ends, periodic seam, knot and parameter maps and pasted children. No wire changes.

@@ -1,6 +1,6 @@
 # Craft NURBS
 
-**CN.015 — Debris cutouts**
+**CN.017 — Batch control positions**
 
 Craft NURBS is a GUI-independent Rust workspace for editable rational B-spline geometry, native vector objects, colored strokes, distance-based regions, partitioned areas, SDF Meta compositions and CPU rasterization. It is intended to be shared by VectorCraft, AniCraft and ComposeCraft. A host may embed the native objects in its own document or graph without depending on another application's executable or document engine.
 
@@ -25,7 +25,7 @@ CN.006 renames the three extracted support packages to neutral identities. All s
 
 Requires Rust 1.95 or later, Cargo, and access to crates.io and the pinned storytold/craft-libs and egui Git sources for the initial dependency download. No adjacent VectorCraft checkout, Python, Qt, FFmpeg or GUI runtime is required by the workspace manifests.
 
-Apply CN.015 over CN.014. The Windows build workflow validates before Git publication. From the repository root:
+Apply CN.017 over CN.015 or CN.016. The Windows build workflow validates before Git publication. From the repository root:
 
 ```powershell
 .\scripts\build\check.cmd
@@ -42,7 +42,7 @@ cargo test --locked --workspace --doc
 cargo build --locked --workspace --release
 ```
 
-Stop on errors or warnings. The automatic commit message is: `CN.015: Add fill-only Debris cutouts on closed curves`.
+Stop on errors or warnings. The automatic commit message is: `CN.017: Batch update NURBS path positions`.
 
 ## Use from another application
 

@@ -288,6 +288,26 @@ impl NurbsPath {
         }
         Err(NurbsError::Index)
     }
+    /// Replace all positions in public CV order, rebuilding shared ends only once.
+    pub fn with_control_positions(&self, positions: &[Point]) -> Result<Self, NurbsError> {
+        let n = self.controls.len();
+        if n == 0 || positions.len() != n {
+            return Err(NurbsError::Index);
+        }
+        let mut pieces = self.pieces.clone();
+        let mut offset = self.control_start;
+        for piece in &mut pieces {
+            for (j, cp) in piece.controls.iter_mut().enumerate() {
+                cp.position = positions[(offset + j) % n];
+                if !cp.valid() {
+                    return Err(NurbsError::Control);
+                }
+            }
+            offset += piece.controls.len() - 1;
+        }
+        self.keep_pastes(self.rebuild_pieces(pieces))
+    }
+
     pub fn set_control(&self, index: usize, control: ControlPoint) -> Result<Self, NurbsError> {
         if index >= self.controls.len() {
             return Err(NurbsError::Index);

@@ -1,3 +1,11 @@
+## CN.017 - Correct publication manifest (2026-12-17)
+
+Include the path implementation and remove unrelated CN.015 entries. Supersedes unpublished CN.016.
+
+## CN.016 - Batch control positions (2026-12-17)
+
+NurbsPath::with_control_positions updates all pieces in one pass. No schema changes.
+
 ## CN.015 - Debris cutouts (2026-12-17)
 
 Optional cutout flag and prepared fill subtraction. Construct PreparedCurve with its constructors. Suggested commit: `CN.015: Add fill-only Debris cutouts on closed curves`.
