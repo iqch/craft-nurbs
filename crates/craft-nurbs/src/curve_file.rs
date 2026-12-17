@@ -82,6 +82,8 @@ pub struct DebrisPhase {
     pub signature: u64,
 }
 
+fn cutout_disabled(value: &bool) -> bool { !*value }
+
 /// Portable live attachment; derived children and projected point caches are not stored.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -98,6 +100,9 @@ pub struct DebrisBinding {
     pub map: [f64; 2],
     #[serde(default)]
     pub display: DebrisDisplay,
+    /// Subtract the shared fill from both shapes when the base is closed.
+    #[serde(default, skip_serializing_if = "cutout_disabled")]
+    pub cutout: bool,
 }
 
 /// A self-contained native curve bundle, independent of the ObjectSet schema.

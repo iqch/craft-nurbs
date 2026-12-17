@@ -87,3 +87,7 @@ CN.006: the library does not inspect a product-specific environment variable. A 
 A prepared curve with no fill can use its stroke raster directly. Opacity is applied after compositing, with an identity fast path. Ordinary gradients resolve geometry, spread and the stop search table once per sampler. Freeform and colored stroke interpolation keep their own sampling rules.
 
 Large strips use ordered quad indices for each 512-pixel tile including the two-pixel halo. Worker rows use local pixel-center bounds. The last covered sample still wins within a ribbon. Each index has a budget of 1,048,576 entries, with an ordered full scan if exceeded. Host ink conversion remains on the calling thread. Callers should not depend on a conversion count for off-tile geometry.
+
+### CN.015 Debris fill subtraction
+
+Prepare the base and each evaluated Debris in the same coordinate space using PreparedCurve constructors. Call `base.apply_debris_cutout(binding, &mut debris)?` once per binding before tile rendering. With a periodic base, a visible Normal Debris and cutout enabled, the base fill loses the union of the cutters. Each cutter retains its own paint outside the original base. Both stroke outlines, paint bounds, opacity and compositing order stay intact. Other bindings retain normal rendering. For closed pasted holes use `rasterize_with_rule(request, true)`. Boolean errors leave both prepared inputs unchanged.

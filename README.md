@@ -1,10 +1,12 @@
 # Craft NURBS
 
-**CN.012 — documentation synchronization (CN.011 geometry candidate)**
+**CN.015 — Debris cutouts**
 
 Craft NURBS is a GUI-independent Rust workspace for editable rational B-spline geometry, native vector objects, colored strokes, distance-based regions, partitioned areas, SDF Meta compositions and CPU rasterization. It is intended to be shared by VectorCraft, AniCraft and ComposeCraft. A host may embed the native objects in its own document or graph without depending on another application's executable or document engine.
 
 CN.001 (tag v0.1.0) passed the standalone Windows release build and 512 tests (one ignored). CN.002 (tag v0.2.0) passed the standalone Windows build and 906 tests (one ignored) and is used by VectorCraft VC.044. CN.003 adds opt-in length-bounded sampling and passed the Windows release build; workspace tests and the local commit are not confirmed. CN.004 adds parallel ROI rendering and native background band streams; validation pending. Keep hosts pinned to their validated revision until migrated. No native float32 renderer, GPU backend, C ABI or Python binding is supplied by this revision.
+
+Set `binding.cutout = true` and call `base.apply_debris_cutout(&binding, &mut debris)?` on prepared curves before rendering tiles. See [rasterization](docs/contracts/rasterization.md).
 
 ## Packages
 
@@ -23,7 +25,7 @@ CN.006 renames the three extracted support packages to neutral identities. All s
 
 Requires Rust 1.95 or later, Cargo, and access to crates.io and the pinned storytold/craft-libs and egui Git sources for the initial dependency download. No adjacent VectorCraft checkout, Python, Qt, FFmpeg or GUI runtime is required by the workspace manifests.
 
-Apply CN.014 over CN.013. The reviewed paths include pending documentation from CN.012, so a separate CN.012 commit is optional. The Windows build workflow validates before Git publication. From the repository root:
+Apply CN.015 over CN.014. The Windows build workflow validates before Git publication. From the repository root:
 
 ```powershell
 .\scripts\build\check.cmd
@@ -40,7 +42,7 @@ cargo test --locked --workspace --doc
 cargo build --locked --workspace --release
 ```
 
-Stop on errors or warnings. The automatic commit message is: `CN.014: Include pending CN.012 documentation in the CN.014 optimization update`.
+Stop on errors or warnings. The automatic commit message is: `CN.015: Add fill-only Debris cutouts on closed curves`.
 
 ## Use from another application
 

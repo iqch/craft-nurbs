@@ -31,7 +31,7 @@ fn bundle() -> CurveFile {
     let phase = DebrisPhase { key: -1.0, source: NodeId(2), reference: root, bind_scale: 1.25, bind_offset: -2.0, bind_map: [0.25, 0.5], anchors: vec![DebrisAnchor { u: 0.2, tangent: 1.25, normal: 12.5 }, DebrisAnchor { u: 1.1, tangent: -2.0, normal: -7.0 }], signature: u64::MAX };
     let mut other = phase.clone();
     other.key = 3.0;
-    file.debris.push(DebrisBinding { id: NodeId(3), name: "debris".into(), base: NodeId(1), phases: vec![phase, other], blend: 1.5, scale: -0.5, offset: 6.0, map: [0.9, -0.6], display: DebrisDisplay::Outline });
+    file.debris.push(DebrisBinding { cutout: false, id: NodeId(3), name: "debris".into(), base: NodeId(1), phases: vec![phase, other], blend: 1.5, scale: -0.5, offset: 6.0, map: [0.9, -0.6], display: DebrisDisplay::Outline });
     file
 }
 
@@ -140,4 +140,14 @@ fn rational_nonuniform_knots_survive_without_rebuilding() {
     let restored = CurveFile::from_json(&file.to_json().unwrap()).unwrap();
     assert_eq!(restored, file);
     assert_eq!(restored.curve(restored.root).unwrap().path.pieces()[0].knots(), &[0.0, 0.0, 0.0, 0.12345678901234567, 1.0, 1.0, 1.0]);
+}
+
+#[test]
+fn cutout_is_opt_in_and_round_trips() {
+    let mut file = bundle();
+    let old = file.to_json().unwrap();
+    assert!(!old.contains("cutout"));
+    assert!(!CurveFile::from_json(&old).unwrap().debris[0].cutout);
+    file.debris[0].cutout = true;
+    assert!(CurveFile::from_json(&file.to_json().unwrap()).unwrap().debris[0].cutout);
 }

@@ -6,6 +6,11 @@ use craft_nurbs_pathops::{Cap, Join};
 
 pub struct PreparedCurve {
     pub outline: BezPath,
+    // Preserve the original outline for stroke geometry, paint coordinates
+    // and subtraction from subsequent Debris on the same base.
+    cut_fill: Option<BezPath>,
+    closed_base: bool,
+    even_odd: bool,
     pub fill: Paint,
     pub stroke: Option<PreparedStroke>,
     pub opacity: f32,
@@ -41,15 +46,42 @@ impl PreparedCurve {
         else if style.width == 0.0 || style.paint.is_none() { None }
         else if let Some(colored) = &curve.colored { Some(PreparedStroke::Colored(colored_strip(colored, style)?)) }
         else { Some(PreparedStroke::Plain { outline: plain_outline(&outline, style), paint: style.paint.clone() }) };
-        Ok(Self { outline, fill: curve.appearance.fill.clone(), stroke, opacity: curve.opacity.clamp(0.0, 1.0), visible: curve.visible })
+        Ok(Self { outline, cut_fill: None, closed_base: curve.path.is_periodic(), even_odd: curve.path.has_closed_pastes(), fill: curve.appearance.fill.clone(), stroke, opacity: curve.opacity.clamp(0.0, 1.0), visible: curve.visible })
     }
+    /// Apply once per evaluated binding before tiling. Both outlines are
+    /// already in one coordinate space. A failed operation changes neither.
+    pub fn apply_debris_cutout(&mut self, binding: &crate::DebrisBinding, debris: &mut Self) -> Result<(), String> {
+        use craft_nurbs_geom::FillRule;
+        use craft_nurbs_pathops::{BoolOp, DEFAULT_PRECISION, try_boolean};
+        if !binding.cutout || !self.closed_base || binding.display != crate::DebrisDisplay::Normal
+            || !self.visible || !debris.visible { return Ok(()); }
+        let rule = |even: bool| if even { FillRule::EvenOdd } else { FillRule::NonZero };
+        let subtract = |a: &BezPath, ar, b: &BezPath, br| {
+            if a.elements().is_empty() || b.elements().is_empty() { return Ok(a.clone()); }
+            try_boolean(&PathData::from_bezpath(a), rule(ar), &PathData::from_bezpath(b), rule(br),
+                BoolOp::Difference, DEFAULT_PRECISION).map(|p| p.to_bezpath()).map_err(|e| e.to_string())
+        };
+        let remaining = subtract(self.cut_fill.as_ref().unwrap_or(&self.outline),
+            self.cut_fill.is_none() && self.even_odd, &debris.outline, debris.even_odd)?;
+        let outside = subtract(&debris.outline, debris.even_odd, &self.outline, self.even_odd)?;
+        self.cut_fill = Some(remaining);
+        debris.cut_fill = Some(outside);
+        Ok(())
+    }
+
     pub fn rasterize(&self, request: Request) -> Result<Raster, String> {
+        self.rasterize_with_rule(request, false)
+    }
+
+    /// Fill with the prepared cutout, retaining the original paint bounds.
+    pub fn rasterize_with_rule(&self, request: Request, even_odd: bool) -> Result<Raster, String> {
         if !self.visible { return raster::transparent(request); }
-        let fill = if self.fill.is_none() {
+        let shape = self.cut_fill.as_ref().unwrap_or(&self.outline);
+        let fill = if self.fill.is_none() || shape.elements().is_empty() {
             None
         } else {
             let sampler = raster::paint_sampler(&self.fill, self.outline.bounding_box())?;
-            Some(raster::rasterize_fill_parallel(&self.outline, request, false, sampler)?)
+            Some(raster::rasterize_fill_parallel(shape, request, self.cut_fill.is_none() && even_odd, sampler)?)
         };
         let mut target = if let Some(stroke) = &self.stroke {
             let layer = match stroke {

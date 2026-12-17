@@ -1,3 +1,19 @@
+## CN.015 - Debris cutouts (2026-12-17)
+
+Optional cutout flag and prepared fill subtraction. Construct PreparedCurve with its constructors. Suggested commit: `CN.015: Add fill-only Debris cutouts on closed curves`.
+
+Changed files
+
+- `CHANGELOG.md`
+- `README.md`
+- `crates/craft-nurbs/src/curve_file.rs`
+- `crates/craft-nurbs/src/prepare.rs`
+- `crates/craft-nurbs/tests/curve_file.rs`
+- `docs/contracts/README.md`
+- `docs/contracts/curve-json.md`
+- `docs/contracts/rasterization.md`
+- `scripts/build/cargo-output.ps1`
+
 ## CN.014 - cumulative publication allowlist (2026-12-16)
 
 - Include docs/contracts/colored-nurbs.md and docs/integration.md from the supplied CN.012 snapshot alongside all CN.013 paths. The two documents remain in place. Unrelated tracked and staged changes are still rejected.

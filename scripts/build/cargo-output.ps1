@@ -1,24 +1,17 @@
 param([ValidateSet('build','test','validate','publish')][string]$Mode = 'build')
 $ErrorActionPreference = 'Continue'
 $env:CARGO_TERM_COLOR = 'never'
-$revision = 'CN.014'
-$commitMessage = 'CN.014: Include pending CN.012 documentation in the CN.014 optimization update'
-# CN.014 covers the supplied CN.012 documentation and the CN.013 optimizations.
+$revision = 'CN.015'
+$commitMessage = 'CN.015: Add fill-only Debris cutouts on closed curves'
 $revisionFiles = @(
     'CHANGELOG.md'
-    'crates/craft-nurbs/src/prepare.rs'
-    'crates/craft-nurbs/src/raster.rs'
-    'crates/craft-nurbs-math/src/nurbs/color.rs'
-    'crates/craft-nurbs-math/src/nurbs/path/paste.rs'
-    'crates/craft-nurbs-math/src/nurbs/path/sampling.rs'
-    'crates/craft-nurbs-math/src/nurbs.rs'
-    'docs/contracts/colored-nurbs.md'
-    'docs/integration.md'
-    'docs/contracts/compatibility.md'
-    'docs/contracts/geometry.md'
-    'docs/contracts/rasterization.md'
-    'docs/contracts/README.md'
     'README.md'
+    'crates/craft-nurbs/src/curve_file.rs'
+    'crates/craft-nurbs/src/prepare.rs'
+    'crates/craft-nurbs/tests/curve_file.rs'
+    'docs/contracts/README.md'
+    'docs/contracts/curve-json.md'
+    'docs/contracts/rasterization.md'
     'scripts/build/cargo-output.ps1'
 )
 $started = Get-Date
